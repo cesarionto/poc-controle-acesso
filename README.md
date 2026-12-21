@@ -1,6 +1,6 @@
-# PoC — Controle de acesso do novo GRC
+# PoC — Controle de acesso do novo SISTEMA DE CESINHA
 
-Prova de conceito do desenho descrito em "Controle de acesso do novo GRC: arquitetura global",
+Prova de conceito do desenho descrito em "Controle de acesso do novo SISTEMA DE CESINHA: arquitetura global",
 em uma aplicação pequena: **Quarkus + Qute + Gemini**, com três módulos (Clientes, Produtos e Vendas).
 
 O que ela valida:
@@ -81,7 +81,7 @@ Perfis e grupos que já vêm prontos:
 | Grupo de acesso | Perfil | Permissões | Acesso |
 |---|---|---|---|
 | Administradores | Administrador (de fábrica) | Todas as do cliente | Todos os registros |
-| Administrador CSR Software e Consultoria GRC | Operador CSR Software e Consultoria (de fábrica) | `plataforma.modulo.gerenciar` (restrita ao fornecedor) | — |
+| Administrador CSR Software e Consultoria SISTEMA DE CESINHA | Operador CSR Software e Consultoria (de fábrica) | `plataforma.modulo.gerenciar` (restrita ao fornecedor) | — |
 | Vendedores | Vendedor | Ver e criar vendas; ver clientes e produtos | Só as próprias vendas |
 | Repositores | Repositor | Ver, criar, editar e excluir produtos | Todos os registros |
 
@@ -93,7 +93,7 @@ Para marcar ou desmarcar permissões: **Administração → Perfis de acesso →
 **URI: `http://localhost:8085/plataforma/modulos`**
 
 Não há link para ela em nenhum menu. Exige a permissão `plataforma.modulo.gerenciar`, restrita ao fornecedor:
-na carga inicial só o `adm` a tem (pelo grupo "Administrador CSR Software e Consultoria GRC"), e ela não é oferecida na tela de perfis.
+na carga inicial só o `adm` a tem (pelo grupo "Administrador CSR Software e Consultoria SISTEMA DE CESINHA"), e ela não é oferecida na tela de perfis.
 
 Nela dá para:
 

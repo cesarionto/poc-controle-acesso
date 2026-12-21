@@ -69,10 +69,10 @@ public class Seed {
             repositor.permissoes.add(Permissao.findById("produtos.produto." + a));
         }
 
-        Grupo administradores = grupo("Administradores", "Administração do sistema no cliente.", "grc-administradores", false, administrador);
-        Grupo csr = grupo("Administrador CSR Software e Consultoria GRC", "Time CSR Software e Consultoria: operação da instalação.", "csr-operacao", false, operador);
-        grupo("Vendedores", "Equipe de vendas. Cada pessoa vê as próprias vendas.", "grc-vendedores", true, vendedor);
-        grupo("Repositores", "Equipe de estoque.", "grc-repositores", false, repositor);
+        Grupo administradores = grupo("Administradores", "Administração do sistema no cliente.", "sistema-de-cesinha-administradores", false, administrador);
+        Grupo csr = grupo("Administrador CSR Software e Consultoria SISTEMA DE CESINHA", "Time CSR Software e Consultoria: operação da instalação.", "csr-operacao", false, operador);
+        grupo("Vendedores", "Equipe de vendas. Cada pessoa vê as próprias vendas.", "sistema-de-cesinha-vendedores", true, vendedor);
+        grupo("Repositores", "Equipe de estoque.", "sistema-de-cesinha-repositores", false, repositor);
 
         Usuario adm = new Usuario();
         adm.nome = "Administrador";
