@@ -97,6 +97,10 @@ public class CatalogoFerramentas {
         return r;
     }
 
+    public List<Ferramenta> todas() {
+        return todas;
+    }
+
     public Ferramenta porNome(String nome) {
         return todas.stream().filter(f -> f.nome.equals(nome)).findFirst().orElse(null);
     }

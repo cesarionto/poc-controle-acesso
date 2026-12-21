@@ -95,3 +95,26 @@ fieldset:disabled .btn, fieldset:disabled .campo { opacity: .6; cursor: not-allo
 .chat-entrada textarea { flex: 1; resize: none; border: 0; outline: 0; font-size: 0.92rem; padding: 0.35rem 0; max-height: 8rem; background: transparent; }
 .chat-entrada button { width: 2.1rem; height: 2.1rem; border-radius: 999px; background: #2f6fb7; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
 .chat-entrada button:disabled { background: #cbd5e1; cursor: not-allowed; }
+
+/* ---------- passo a passo da assistente ---------- */
+.passos { align-self: stretch; font-size: 0.76rem; line-height: 1.35; color: #64748b; }
+.passos > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0; }
+.passos > summary::-webkit-details-marker, .passo > summary::-webkit-details-marker { display: none; }
+.passos > summary::before { content: "▸"; font-size: 0.7rem; }
+.passos[open] > summary::before { content: "▾"; }
+.passos > summary:hover { color: #2f6fb7; }
+.passo { border-left: 2px solid #e2e8f0; margin-left: 0.2rem; }
+.passo > summary { display: flex; align-items: center; gap: 0.4rem; padding: 0.12rem 0.4rem; cursor: pointer; list-style: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.passo > summary:hover { background: #f8fafc; }
+.passo > summary i { width: 0.42rem; height: 0.42rem; border-radius: 999px; background: #94a3b8; flex-shrink: 0; }
+.passo-ok > summary i { background: #16a34a; }
+.passo-negado > summary i, .passo-erro > summary i { background: #dc2626; }
+.passo-negado .passo-resumo, .passo-erro .passo-resumo { color: #991b1b; }
+.passo-resumo { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #475569; }
+.passo-ms { flex-shrink: 0; color: #94a3b8; font-variant-numeric: tabular-nums; }
+.passo[open] { border-left-color: #2f6fb7; }
+.passo pre { margin: 0.15rem 0 0.4rem 0.4rem; padding: 0.5rem 0.6rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.5rem;
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14rem; overflow-y: auto; font-size: 0.72rem; color: #334155; }
+.passo-espera { display: flex; align-items: center; gap: 0.45rem; padding: 0.15rem 0.4rem; margin-left: 0.2rem; border-left: 2px solid #e2e8f0; color: #94a3b8; }
+.passo-espera .digitando { padding: 0; }

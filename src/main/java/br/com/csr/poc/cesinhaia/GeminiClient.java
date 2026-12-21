@@ -20,9 +20,17 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 public class GeminiClient {
 
     public static class GeminiException extends RuntimeException {
+        /** Status HTTP devolvido pelo Gemini; 0 quando a chamada não chegou a ter resposta. */
+        public int status;
+
         public GeminiException(String m) {
             super(m);
         }
+    }
+
+    /** Recebe cada tentativa de chamada HTTP, com ou sem sucesso, para o passo a passo do chat. */
+    public interface Observador {
+        void tentativa(String url, String modelo, int status, long ms, String erro, JsonNode content);
     }
 
     @ConfigProperty(name = "gemini.api-key")
@@ -45,7 +53,7 @@ public class GeminiClient {
     }
 
     /** Devolve o "content" do primeiro candidato, exatamente como veio (para ser reenviado no histórico). */
-    public JsonNode gerar(String instrucao, ArrayNode contents, List<Ferramenta> ferramentas) {
+    public JsonNode gerar(String instrucao, ArrayNode contents, List<Ferramenta> ferramentas, Observador obs) {
         if (!configurado()) {
             throw new GeminiException("A variável de ambiente GEMINI_API_KEY não está configurada no servidor.");
         }
@@ -79,12 +87,20 @@ public class GeminiClient {
         // Alta demanda costuma ser passageira: o principal é tentado duas vezes antes das reservas.
         modelos.add(1, modelos.get(0));
         for (int i = 0; i < modelos.size(); i++) {
+            String url = baseUrl + "/v1beta/models/" + modelos.get(i) + ":generateContent";
+            long t0 = System.currentTimeMillis();
             try {
-                return chamar(modelos.get(i), corpoJson);
+                JsonNode content = chamar(modelos.get(i), corpoJson);
+                obs.tentativa(url, modelos.get(i), 200, System.currentTimeMillis() - t0, null, content);
+                return content;
             } catch (Indisponivel e) {
+                obs.tentativa(url, modelos.get(i), e.status, System.currentTimeMillis() - t0, e.getMessage(), null);
                 if (i == 0) {
                     pausar(1200);
                 }
+            } catch (GeminiException e) {
+                obs.tentativa(url, modelos.get(i), e.status, System.currentTimeMillis() - t0, e.getMessage(), null);
+                throw e;
             }
         }
         throw new GeminiException("O Gemini está indisponível no momento (alta demanda ou sem resposta nos modelos "
@@ -121,10 +137,10 @@ public class GeminiClient {
             if (status != 200) {
                 String detalhe = raiz.path("error").path("message").asText("sem detalhe");
                 String msg = "O Gemini (" + nomeModelo + ") respondeu com erro " + status + ": " + detalhe;
-                if (status == 404 || status == 429 || status >= 500) {
-                    throw new Indisponivel(msg);
-                }
-                throw new GeminiException(msg);
+                GeminiException falha = status == 404 || status == 429 || status >= 500
+                        ? new Indisponivel(msg) : new GeminiException(msg);
+                falha.status = status;
+                throw falha;
             }
             JsonNode content = raiz.path("candidates").path(0).path("content");
             if (content.isMissingNode() || !content.has("parts")) {

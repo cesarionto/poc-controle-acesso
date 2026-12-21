@@ -6,10 +6,12 @@ import br.com.csr.poc.acesso.Funcionalidade;
 import br.com.csr.poc.acesso.RegraException;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.Map;
@@ -22,6 +24,8 @@ public class ChatResource {
 
     public static class Mensagem {
         public String texto;
+        /** Identificador gerado pela tela para acompanhar o passo a passo deste turno. */
+        public String turno;
     }
 
     @Inject
@@ -42,7 +46,15 @@ public class ChatResource {
             return Response.status(400).entity(Map.of("erro", "Escreva uma mensagem.")).build();
         }
         String texto = m.texto.length() > 2000 ? m.texto.substring(0, 2000) : m.texto;
-        return Response.ok(cesinhaia.conversar(contexto.usuario(), contexto.token(), texto)).build();
+        return Response.ok(cesinhaia.conversar(contexto.usuario(), contexto.token(), texto, m.turno)).build();
+    }
+
+    /** Passo a passo do turno em andamento: a tela consulta enquanto espera a resposta. */
+    @GET
+    @Path("/passos")
+    public Response passos(@QueryParam("turno") String turno, @QueryParam("desde") int desde) {
+        return Response.ok(Map.of("passos", cesinhaia.passos(contexto.token(), turno, desde),
+                "agora", cesinhaia.agora(contexto.token(), turno))).build();
     }
 
     @POST
@@ -53,9 +65,11 @@ public class ChatResource {
             return bloqueio;
         }
         try {
-            return Response.ok(Map.of("texto", cesinhaia.confirmar(contexto.usuario(), contexto.token(), id))).build();
+            String texto = cesinhaia.confirmar(contexto.usuario(), contexto.token(), id, null);
+            return Response.ok(Map.of("texto", texto, "passos", cesinhaia.passosDoTurno(contexto.token()))).build();
         } catch (RegraException e) {
-            return Response.status(409).entity(Map.of("erro", e.getMessage())).build();
+            return Response.status(409)
+                    .entity(Map.of("erro", e.getMessage(), "passos", cesinhaia.passosDoTurno(contexto.token()))).build();
         }
     }
 

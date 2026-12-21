@@ -13,7 +13,15 @@
   let estado = { aberto: false, itens: [] };
   try { estado = JSON.parse(sessionStorage.getItem(CHAVE)) || estado; } catch (e) { /* começa vazio */ }
 
-  function salvar() { sessionStorage.setItem(CHAVE, JSON.stringify(estado)); }
+  function salvar() {
+    try {
+      sessionStorage.setItem(CHAVE, JSON.stringify(estado));
+    } catch (e) {
+      // Sem espaço: guarda a conversa sem os detalhes dos passos mais antigos.
+      estado.itens.forEach(i => { if (i.passos) { i.passos.forEach(p => { p.detalhe = ''; }); } });
+      try { sessionStorage.setItem(CHAVE, JSON.stringify(estado)); } catch (e2) { /* segue só em memória */ }
+    }
+  }
 
   function escapar(s) {
     return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -49,6 +57,11 @@
     estado.itens.forEach((item, i) => {
       if (item.tipo === 'proposta') {
         lista.appendChild(cartao(item, i));
+        if (item.passos && item.passos.length) { lista.appendChild(grupoPassos(item.passos, false)); }
+        return;
+      }
+      if (item.tipo === 'passos') {
+        lista.appendChild(grupoPassos(item.passos, false));
         return;
       }
       const el = document.createElement('div');
@@ -57,6 +70,36 @@
       lista.appendChild(el);
     });
     lista.scrollTop = lista.scrollHeight;
+  }
+
+  function duracao(ms) {
+    if (ms === null || ms === undefined) { return ''; }
+    return ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+  }
+
+  // Uma linha por chamada; o clique abre o detalhe completo daquela chamada.
+  function linhaPasso(p) {
+    const d = document.createElement('details');
+    d.className = 'passo passo-' + p.situacao;
+    d.innerHTML = '<summary><i></i><span class="passo-resumo">' + escapar(p.resumo) + '</span><span class="passo-ms">' +
+      duracao(p.ms) + '</span></summary><pre>' + escapar(p.detalhe || 'Sem detalhe.') + '</pre>';
+    return d;
+  }
+
+  // Depois que o turno termina, o passo a passo fica recolhido em uma única linha.
+  function grupoPassos(passos, aberto) {
+    const g = document.createElement('details');
+    g.className = 'passos';
+    g.open = aberto;
+    const ultimo = passos[passos.length - 1];
+    const total = ultimo && ultimo.tipo === 'resposta' ? ' · ' + duracao(ultimo.ms) : '';
+    const falhas = passos.filter(p => p.situacao === 'erro' || p.situacao === 'negado').length;
+    const cab = document.createElement('summary');
+    cab.textContent = 'Passo a passo · ' + passos.length + (passos.length === 1 ? ' etapa' : ' etapas') + total +
+      (falhas ? ' · ' + falhas + (falhas === 1 ? ' negada ou com erro' : ' negadas ou com erro') : '');
+    g.appendChild(cab);
+    passos.forEach(p => g.appendChild(linhaPasso(p)));
+    return g;
   }
 
   function cartao(item, indice) {
@@ -85,7 +128,11 @@
     let dados = {};
     try { dados = await r.json(); } catch (e) { /* resposta sem corpo */ }
     if (r.status === 401) { window.location = '/login'; }
-    if (!r.ok) { throw new Error(dados.erro || 'Não foi possível concluir (' + r.status + ').'); }
+    if (!r.ok) {
+      const erro = new Error(dados.erro || 'Não foi possível concluir (' + r.status + ').');
+      erro.passos = dados.passos || [];
+      throw erro;
+    }
     return dados;
   }
 
@@ -94,8 +141,10 @@
     try {
       const d = await chamar('/chat/propostas/' + item.id + '/' + acao);
       item.estado = acao === 'confirmar' ? 'Confirmado por você. ' + d.texto : 'Cancelado por você.';
+      item.passos = d.passos || [];
     } catch (e) {
       item.estado = 'Não gravado: ' + e.message;
+      item.passos = e.passos || [];
     }
     salvar();
     desenhar();
@@ -105,17 +154,53 @@
     estado.itens.push({ tipo: 'usuario', texto: mensagem });
     salvar();
     desenhar();
+    // Em vez de "processando": cada chamada do servidor aparece em uma linha, enquanto acontece.
+    const turno = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const vivo = document.createElement('div');
+    vivo.className = 'passos passos-vivo';
     const espera = document.createElement('div');
-    espera.className = 'digitando';
-    espera.innerHTML = '<span></span><span></span><span></span>';
-    lista.appendChild(espera);
+    espera.className = 'passo-espera';
+    espera.innerHTML = '<span class="digitando"><span></span><span></span><span></span></span><span class="passo-agora">iniciando…</span>';
+    vivo.appendChild(espera);
+    lista.appendChild(vivo);
     lista.scrollTop = lista.scrollHeight;
     enviar.disabled = true;
+
+    let vistos = [];
+    let ativo = true;
+    function receber(passos) {
+      passos.forEach(p => {
+        if (p.n > vistos.length) {
+          vistos.push(p);
+          vivo.insertBefore(linhaPasso(p), espera);
+        }
+      });
+      lista.scrollTop = lista.scrollHeight;
+    }
+    (async function acompanhar() {
+      while (ativo) {
+        await new Promise(ok => setTimeout(ok, 350));
+        if (!ativo) { break; }
+        try {
+          const r = await fetch('/chat/passos?turno=' + turno + '&desde=' + vistos.length);
+          if (r.ok && ativo) {
+            const d = await r.json();
+            receber(d.passos || []);
+            if (d.agora) { espera.querySelector('.passo-agora').textContent = d.agora; }
+          }
+        } catch (e) { /* tenta de novo na próxima volta */ }
+      }
+    })();
+
     try {
-      const d = await chamar('/chat/mensagem', { texto: mensagem });
+      const d = await chamar('/chat/mensagem', { texto: mensagem, turno: turno });
+      ativo = false;
+      if ((d.passos || []).length) { estado.itens.push({ tipo: 'passos', passos: d.passos }); }
       (d.propostas || []).forEach(p => estado.itens.push({ tipo: 'proposta', id: p.id, titulo: p.titulo, campos: p.campos }));
       estado.itens.push({ tipo: 'cesinhaia', texto: d.texto || '' });
     } catch (e) {
+      ativo = false;
+      if (vistos.length) { estado.itens.push({ tipo: 'passos', passos: vistos }); }
       estado.itens.push({ tipo: 'erro', texto: e.message });
     }
     enviar.disabled = false;

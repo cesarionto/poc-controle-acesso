@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Um turno da assistente.
@@ -39,6 +40,25 @@ public class CesinhaIAService {
     public static class Resposta {
         public String texto;
         public List<CartaoAprovacao> propostas = new ArrayList<>();
+        public List<Passo> passos = new ArrayList<>();
+    }
+
+    /** Passo a passo do turno em andamento, lido pela tela enquanto a resposta não chega. */
+    private static class Turno {
+        final String id;
+        final List<Passo> passos = new CopyOnWriteArrayList<>();
+        /** O que está em andamento agora (a chamada que ainda não terminou). */
+        volatile String agora = "";
+
+        Turno(String id) {
+            this.id = id;
+        }
+
+        void add(String tipo, String situacao, String resumo, Long ms, String detalhe) {
+            Passo p = new Passo(tipo, situacao, resumo, ms, detalhe);
+            p.n = passos.size() + 1;
+            passos.add(p);
+        }
     }
 
     private static class Proposta {
@@ -59,8 +79,49 @@ public class CesinhaIAService {
 
     private final Map<String, ArrayNode> historicos = new ConcurrentHashMap<>();
     private final Map<String, Proposta> propostas = new ConcurrentHashMap<>();
+    private final Map<String, Turno> turnos = new ConcurrentHashMap<>();
 
-    public Resposta conversar(Usuario u, String sessao, String texto) {
+    /** Passos do turno informado a partir do número "desde"; vazio se o turno não é o atual da sessão. */
+    public List<Passo> passos(String sessao, String turnoId, int desde) {
+        Turno t = turnos.get(sessao);
+        if (t == null || turnoId == null || !t.id.equals(turnoId)) {
+            return List.of();
+        }
+        List<Passo> r = new ArrayList<>();
+        for (Passo p : t.passos) {
+            if (p.n > desde) {
+                r.add(p);
+            }
+        }
+        return r;
+    }
+
+    public String agora(String sessao, String turnoId) {
+        Turno t = turnos.get(sessao);
+        return t == null || turnoId == null || !t.id.equals(turnoId) ? "" : t.agora;
+    }
+
+    private Turno abrirTurno(String sessao, String turnoId) {
+        Turno t = new Turno(turnoId == null || turnoId.isBlank() ? UUID.randomUUID().toString() : turnoId);
+        turnos.put(sessao, t);
+        return t;
+    }
+
+    public Resposta conversar(Usuario u, String sessao, String texto, String turnoId) {
+        Turno turno = abrirTurno(sessao, turnoId);
+        long inicioTurno = System.currentTimeMillis();
+        Resposta r = conversar(u, sessao, texto, turno);
+        boolean falhou = turno.passos.stream().anyMatch(p -> "gemini".equals(p.tipo) && "erro".equals(p.situacao))
+                && r.propostas.isEmpty() && turno.passos.stream().noneMatch(p -> "gemini".equals(p.tipo) && "ok".equals(p.situacao));
+        long total = System.currentTimeMillis() - inicioTurno;
+        turno.add("resposta", falhou ? "erro" : "ok", falhou ? "Resposta · não foi possível concluir" : "Resposta · pronta",
+                total, "Tempo total do turno: " + total + " ms\nPassos: " + turno.passos.size()
+                        + "\nCartões de aprovação gerados: " + r.propostas.size());
+        r.passos = new ArrayList<>(turno.passos);
+        return r;
+    }
+
+    private Resposta conversar(Usuario u, String sessao, String texto, Turno turno) {
         ArrayNode contents = historicos.computeIfAbsent(sessao, k -> json.createArrayNode());
         if (contents.size() > MAX_HISTORICO) {
             contents.removeAll();
@@ -68,19 +129,28 @@ public class CesinhaIAService {
         int inicio = contents.size();
         contents.addObject().put("role", "user").putArray("parts").addObject().put("text", texto);
 
+        long t0 = System.currentTimeMillis();
         List<Ferramenta> disponiveis = catalogo.disponiveis(u);
+        turno.add("contexto", "info", "Contexto · " + u.login + " · " + disponiveis.size() + " de " + catalogo.todas().size()
+                + " ferramentas liberadas", System.currentTimeMillis() - t0, detalheContexto(u, disponiveis));
         Resposta r = new Resposta();
         try {
             for (int volta = 0; volta < MAX_VOLTAS; volta++) {
-                JsonNode content = gemini.gerar(instrucao(u, disponiveis), contents, disponiveis);
+                final int mensagens = contents.size();
+                turno.agora = "chamando o Gemini…";
+                JsonNode content = gemini.gerar(instrucao(u, disponiveis), contents, disponiveis,
+                        (url, modelo, status, ms, erro, resp) -> turno.add("gemini", erro == null ? "ok" : "erro",
+                                "Gemini · POST …/" + modelo + ":generateContent · " + (status > 0 ? status : "sem resposta"),
+                                ms, detalheGemini(url, mensagens, disponiveis, status, ms, erro, resp)));
                 contents.add(content);
+                turno.agora = "conferindo o acesso e executando…";
 
                 ArrayNode respostas = json.createArrayNode();
                 StringBuilder fala = new StringBuilder();
                 for (JsonNode parte : content.path("parts")) {
                     if (parte.has("functionCall")) {
                         JsonNode chamada = parte.get("functionCall");
-                        Object resultado = executar(u, chamada.path("name").asText(), chamada.path("args"), r);
+                        Object resultado = executar(u, chamada.path("name").asText(), chamada.path("args"), r, turno);
                         ObjectNode fr = respostas.addObject().putObject("functionResponse");
                         fr.put("name", chamada.path("name").asText());
                         if (chamada.has("id")) {
@@ -111,12 +181,17 @@ public class CesinhaIAService {
     }
 
     /** A decisão de verdade: feita em cada chamada, com a identidade da pessoa. */
-    private Object executar(Usuario u, String nome, JsonNode args, Resposta r) {
+    private Object executar(Usuario u, String nome, JsonNode args, Resposta r, Turno turno) {
         Ferramenta f = catalogo.porNome(nome);
         if (f == null) {
+            turno.add("ferramenta", "erro", "Ferramenta · " + nome + " · não existe", null,
+                    "O modelo pediu uma ferramenta que não está no catálogo. Nada foi executado.");
             return Map.of("erro", "ferramenta_inexistente");
         }
+        long t0 = System.currentTimeMillis();
         Decisao d = autorizacao.decidir(u, f.permissao, null, Origem.PESSOA_COM_CESINHAIA, "assistente: " + f.nome);
+        turno.add("acesso", d.permitido() ? "ok" : "negado", "Acesso · " + f.permissao + " → " + rotulo(d),
+                System.currentTimeMillis() - t0, detalheAcesso(u, f, d, "assistente: " + f.nome));
         if (!d.permitido()) {
             return Map.of("erro", "sem_acesso", "mensagem", "A pessoa não tem acesso a esta operação.");
         }
@@ -130,30 +205,58 @@ public class CesinhaIAService {
             p.titulo = cartao.titulo;
             propostas.put(cartao.id, p);
             r.propostas.add(cartao);
+            turno.add("cartao", "info", "Cartão · " + cartao.titulo + " · aguardando a sua confirmação", null,
+                    "Ferramenta: " + f.nome + " (escrita)\nArgumentos pedidos pelo modelo:\n" + bonito(args)
+                            + "\n\nNada foi gravado. A gravação só acontece se você confirmar, e a permissão "
+                            + f.permissao + " é conferida de novo nesse momento.");
             return Map.of("situacao", "aguardando_aprovacao", "mensagem",
                     "Nada foi gravado. Um cartão de aprovação foi mostrado para a pessoa confirmar ou cancelar.");
         }
+        t0 = System.currentTimeMillis();
         try {
-            return f.execucao.rodar(u, args, d);
+            Object resultado = f.execucao.rodar(u, args, d);
+            turno.add("ferramenta", "ok", "Ferramenta · " + f.nome + " · " + tamanho(resultado),
+                    System.currentTimeMillis() - t0, "Consulta interna (não é chamada HTTP): " + f.nome
+                            + "\nArgumentos:\n" + bonito(args) + "\n\nResultado devolvido ao modelo:\n" + bonito(resultado));
+            return resultado;
         } catch (RuntimeException e) {
+            turno.add("ferramenta", "erro", "Ferramenta · " + f.nome + " · falhou", System.currentTimeMillis() - t0,
+                    "Argumentos:\n" + bonito(args) + "\n\nErro: " + e.getMessage());
             return Map.of("erro", "falha", "mensagem", String.valueOf(e.getMessage()));
         }
     }
 
     /** Grava a proposta aprovada. A autorização é conferida de novo: pode ter mudado desde a proposta. */
     @Transactional
-    public String confirmar(Usuario u, String sessao, String id) {
+    public String confirmar(Usuario u, String sessao, String id, String turnoId) {
+        Turno turno = abrirTurno(sessao, turnoId);
         Proposta p = propostas.get(id);
         if (p == null || !p.usuarioId.equals(u.id)) {
+            turno.add("cartao", "negado", "Cartão · proposta não encontrada ou já tratada", null,
+                    "A proposta não existe mais, já foi confirmada ou cancelada, ou pertence a outra pessoa. Nada foi gravado.");
             throw new RegraException("Proposta não encontrada ou já tratada.");
         }
         propostas.remove(id);
+        long t0 = System.currentTimeMillis();
         Decisao d = autorizacao.decidir(u, p.ferramenta.permissao, null, Origem.PESSOA_COM_CESINHAIA,
                 "aprovação: " + p.ferramenta.nome);
+        turno.add("acesso", d.permitido() ? "ok" : "negado", "Acesso · " + p.ferramenta.permissao + " → " + rotulo(d)
+                + " (conferido de novo)", System.currentTimeMillis() - t0,
+                detalheAcesso(u, p.ferramenta, d, "aprovação: " + p.ferramenta.nome));
         if (!d.permitido()) {
             throw new RegraException(d.mensagem());
         }
-        String resultado = String.valueOf(p.ferramenta.execucao.rodar(u, p.args, d));
+        t0 = System.currentTimeMillis();
+        String resultado;
+        try {
+            resultado = String.valueOf(p.ferramenta.execucao.rodar(u, p.args, d));
+        } catch (RuntimeException e) {
+            turno.add("gravacao", "erro", "Gravação · " + p.ferramenta.nome + " · não gravado", System.currentTimeMillis() - t0,
+                    "Argumentos:\n" + bonito(p.args) + "\n\nErro: " + e.getMessage());
+            throw e;
+        }
+        turno.add("gravacao", "ok", "Gravação · " + p.ferramenta.nome + " · gravado", System.currentTimeMillis() - t0,
+                "Argumentos aprovados por você:\n" + bonito(p.args) + "\n\nResultado: " + resultado);
         anotar(sessao, "[Sistema] A pessoa aprovou a proposta \"" + p.titulo + "\". Resultado: " + resultado);
         return resultado;
     }
@@ -168,6 +271,86 @@ public class CesinhaIAService {
 
     public void limpar(String sessao) {
         historicos.remove(sessao);
+    }
+
+    public List<Passo> passosDoTurno(String sessao) {
+        Turno t = turnos.get(sessao);
+        return t == null ? List.of() : new ArrayList<>(t.passos);
+    }
+
+    private static String rotulo(Decisao d) {
+        if (!d.permitido()) {
+            return "negado (" + d.motivo() + ")";
+        }
+        return d.somenteProprios() ? "permitido (só registros próprios)" : "permitido";
+    }
+
+    private String bonito(Object o) {
+        try {
+            return json.writerWithDefaultPrettyPrinter().writeValueAsString(o);
+        } catch (Exception e) {
+            return String.valueOf(o);
+        }
+    }
+
+    private static String tamanho(Object resultado) {
+        if (resultado instanceof Map<?, ?> m) {
+            for (Object v : m.values()) {
+                if (v instanceof java.util.Collection<?> c) {
+                    return c.size() + (c.size() == 1 ? " registro" : " registros");
+                }
+            }
+        }
+        return "concluída";
+    }
+
+    private String detalheContexto(Usuario u, List<Ferramenta> disponiveis) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Identidade: ").append(u.nome).append(" (").append(u.login).append("), tirada da sessão do servidor\n");
+        sb.append("Grupos de acesso: ");
+        sb.append(String.join(", ", u.grupos.stream().map(g -> g.titulo).sorted().toList())).append("\n\n");
+        sb.append("Pré-checagem do catálogo (o modelo só recebe as liberadas):\n");
+        for (Ferramenta f : catalogo.todas()) {
+            Decisao d = autorizacao.avaliar(u, f.permissao, null, Origem.PESSOA_COM_CESINHAIA);
+            sb.append(disponiveis.contains(f) ? "  ✓ " : "  ✗ ").append(f.nome).append(" — exige ").append(f.permissao)
+                    .append(" → ").append(rotulo(d)).append("\n");
+        }
+        return sb.toString();
+    }
+
+    private String detalheAcesso(Usuario u, Ferramenta f, Decisao d, String recurso) {
+        return "Ponto único de decisão (o mesmo das telas)\n"
+                + "Usuário: " + u.login + "\nPermissão exigida: " + f.permissao + "\nFerramenta: " + f.nome
+                + " (" + (f.efeito == Efeito.ESCRITA ? "escrita" : "leitura") + ")\n"
+                + "Cadeia conferida: identidade → módulo → funcionalidade → assistente → permissão → escopo\n"
+                + "Resultado: " + rotulo(d) + (d.mensagem() == null || d.mensagem().isBlank() ? "" : "\nMensagem: " + d.mensagem())
+                + "\nTrilha: registrado com origem PESSOA_COM_CESINHAIA, recurso \"" + recurso + "\"";
+    }
+
+    private String detalheGemini(String url, int mensagens, List<Ferramenta> disponiveis, int status, long ms, String erro,
+            JsonNode content) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("POST ").append(url).append("\n");
+        sb.append("Autenticação: cabeçalho x-goog-api-key (a chave não é exibida)\n");
+        sb.append("Enviado: ").append(mensagens).append(" mensagem(ns) do histórico, instrução do sistema e ")
+                .append(disponiveis.size()).append(" ferramenta(s)");
+        if (!disponiveis.isEmpty()) {
+            sb.append(": ").append(String.join(", ", disponiveis.stream().map(f -> f.nome).toList()));
+        }
+        sb.append("\nResposta: ").append(status > 0 ? "HTTP " + status : "sem resposta").append(" em ").append(ms).append(" ms\n");
+        if (erro != null) {
+            sb.append("Erro: ").append(erro).append("\nPróximo passo: tentar de novo ou usar um modelo de reserva, se houver.");
+            return sb.toString();
+        }
+        for (JsonNode parte : content.path("parts")) {
+            if (parte.has("functionCall")) {
+                sb.append("O modelo pediu a ferramenta ").append(parte.path("functionCall").path("name").asText())
+                        .append(" com:\n").append(bonito(parte.path("functionCall").path("args"))).append("\n");
+            } else if (parte.has("text") && !parte.path("thought").asBoolean(false)) {
+                sb.append("O modelo respondeu com texto (").append(parte.get("text").asText().length()).append(" caracteres)\n");
+            }
+        }
+        return sb.toString();
     }
 
     private void anotar(String sessao, String texto) {

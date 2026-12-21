@@ -128,6 +128,9 @@ Regras que valem a pena testar:
 - Um vendedor vê só as próprias vendas, na tela e no chat; o administrador vê todas.
 - No chat, peça algo que o seu perfil não permite: a assistente diz que você não tem acesso, e a tentativa
   aparece em **Administração → Trilha** com a origem `PESSOA_COM_CESINHAIA`.
+- Enquanto a assistente trabalha, o chat mostra o passo a passo ao vivo, uma linha por chamada (contexto, chamada
+  ao Gemini, verificação de acesso, ferramenta, cartão). Clique em uma linha para ver o detalhe completo. Depois
+  da resposta, tudo fica recolhido em "Passo a passo · N etapas". A chave do Gemini nunca aparece ali.
 
 ## Simplificações desta PoC
 
