@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{#insert titulo}Painel{/} · PoC Controle de Acesso</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/app.css?v=2">
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
   <header class="bg-white border-b border-slate-200">
     <div class="max-w-6xl mx-auto px-4 h-14 flex items-center gap-6">
       <a href="/" class="font-semibold text-slate-900 flex items-center gap-2">
-        <span class="inline-block w-2.5 h-2.5 rounded-full bg-red-600"></span> GRC · PoC de acesso
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#2f6fb7]"></span> GRC · PoC de acesso
       </a>
       <nav class="flex items-center gap-1 text-sm">
         <a class="nav" href="/">Início</a>
@@ -42,7 +42,7 @@
   <section id="chat" class="chat-painel" hidden>
     <header class="chat-topo">
       <div>
-        <div class="font-semibold text-sm">Audara</div>
+        <div class="font-semibold text-sm">CesinhaIA</div>
         <div class="text-xs text-slate-500">Age em seu nome, com as suas permissões</div>
       </div>
       <div class="flex items-center gap-1">
@@ -62,7 +62,7 @@
       </button>
     </form>
   </section>
-  <script src="/chat.js"></script>
+  <script src="/chat.js?v=2"></script>
   {/if}
 </body>
 </html>

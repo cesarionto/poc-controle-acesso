@@ -53,7 +53,7 @@
       }
       const el = document.createElement('div');
       el.className = 'msg msg-' + item.tipo;
-      el.innerHTML = item.tipo === 'audara' ? formatar(item.texto) : escapar(item.texto);
+      el.innerHTML = item.tipo === 'cesinhaia' ? formatar(item.texto) : escapar(item.texto);
       lista.appendChild(el);
     });
     lista.scrollTop = lista.scrollHeight;
@@ -114,7 +114,7 @@
     try {
       const d = await chamar('/chat/mensagem', { texto: mensagem });
       (d.propostas || []).forEach(p => estado.itens.push({ tipo: 'proposta', id: p.id, titulo: p.titulo, campos: p.campos }));
-      estado.itens.push({ tipo: 'audara', texto: d.texto || '' });
+      estado.itens.push({ tipo: 'cesinhaia', texto: d.texto || '' });
     } catch (e) {
       estado.itens.push({ tipo: 'erro', texto: e.message });
     }

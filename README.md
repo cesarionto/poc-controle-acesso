@@ -8,7 +8,7 @@ O que ela valida:
 - Cadeia **usuário → grupo de acesso → perfil de acesso → permissão**, com as ações `ver`, `criar`, `editar` e `excluir`.
 - Módulos e feature flags **no banco**, ligados por um operador em uma tela oculta, sem servidor de licenças.
 - Um **ponto único de decisão** no servidor, usado pelas telas e pela assistente.
-- A assistente (Audara, via Gemini) age **com a identidade da pessoa**: só recebe as ferramentas que ela poderia
+- A assistente (CesinhaIA, via Gemini) age **com a identidade da pessoa**: só recebe as ferramentas que ela poderia
   usar, cada chamada é autorizada de novo e toda gravação passa por um **cartão de aprovação**.
 
 ## Requisitos
@@ -81,7 +81,7 @@ Perfis e grupos que já vêm prontos:
 | Grupo de acesso | Perfil | Permissões | Acesso |
 |---|---|---|---|
 | Administradores | Administrador (de fábrica) | Todas as do cliente | Todos os registros |
-| Administrador Perinity GRC | Operador Perinity (de fábrica) | `plataforma.modulo.gerenciar` (restrita ao fornecedor) | — |
+| Administrador CSR Software e Consultoria GRC | Operador CSR Software e Consultoria (de fábrica) | `plataforma.modulo.gerenciar` (restrita ao fornecedor) | — |
 | Vendedores | Vendedor | Ver e criar vendas; ver clientes e produtos | Só as próprias vendas |
 | Repositores | Repositor | Ver, criar, editar e excluir produtos | Todos os registros |
 
@@ -93,7 +93,7 @@ Para marcar ou desmarcar permissões: **Administração → Perfis de acesso →
 **URI: `http://localhost:8085/plataforma/modulos`**
 
 Não há link para ela em nenhum menu. Exige a permissão `plataforma.modulo.gerenciar`, restrita ao fornecedor:
-na carga inicial só o `adm` a tem (pelo grupo "Administrador Perinity GRC"), e ela não é oferecida na tela de perfis.
+na carga inicial só o `adm` a tem (pelo grupo "Administrador CSR Software e Consultoria GRC"), e ela não é oferecida na tela de perfis.
 
 Nela dá para:
 
@@ -116,9 +116,9 @@ Nela dá para:
 | Modelo de dados | `acesso/Usuario`, `Grupo`, `Perfil`, `Permissao`, `Modulo`, `FuncionalidadeEstado`, `Trilha` |
 | Catálogo de flags no código, estado no banco | `acesso/Funcionalidade.java` |
 | Regras da administração (sempre um administrador ativo, perfil de fábrica, permissão restrita) | `acesso/AdminService.java` |
-| Escopo de dados ("só registros próprios", definido no grupo) | `vendas/VendaResource.java`, `audara/CatalogoFerramentas.java` |
-| Ferramentas da assistente e a permissão que cada uma exige | `audara/CatalogoFerramentas.java` |
-| Turno da assistente, cartão de aprovação e nova checagem na confirmação | `audara/AudaraService.java` |
+| Escopo de dados ("só registros próprios", definido no grupo) | `vendas/VendaResource.java`, `cesinhaia/CatalogoFerramentas.java` |
+| Ferramentas da assistente e a permissão que cada uma exige | `cesinhaia/CatalogoFerramentas.java` |
+| Turno da assistente, cartão de aprovação e nova checagem na confirmação | `cesinhaia/CesinhaIAService.java` |
 | Carga inicial | `acesso/Seed.java` |
 
 Regras que valem a pena testar:
@@ -127,7 +127,7 @@ Regras que valem a pena testar:
 - Desligar um módulo tira o efeito das permissões dele, mas não as apaga dos perfis; religar devolve o acesso.
 - Um vendedor vê só as próprias vendas, na tela e no chat; o administrador vê todas.
 - No chat, peça algo que o seu perfil não permite: a assistente diz que você não tem acesso, e a tentativa
-  aparece em **Administração → Trilha** com a origem `PESSOA_COM_AUDARA`.
+  aparece em **Administração → Trilha** com a origem `PESSOA_COM_CESINHAIA`.
 
 ## Simplificações desta PoC
 
@@ -135,7 +135,7 @@ Regras que valem a pena testar:
 - **Escopo:** um único tipo ("só registros próprios"), aplicado às vendas. O desenho prevê sete tipos.
 - **Fora da PoC:** horário de acesso, nível de gestão, visibilidade por campo e classes de dado, segregação de
   funções, checagem de saída da assistente, tokens de integração e SCIM.
-- **Administrador:** o `adm` acumula o papel de administrador do cliente e o de operador Perinity para facilitar
+- **Administrador:** o `adm` acumula o papel de administrador do cliente e o de operador CSR Software e Consultoria para facilitar
   o teste; no produto são pessoas e grupos diferentes.
 - **Segurança de produção:** não há proteção contra CSRF além do cookie `SameSite=Strict`, nem limite de
   tentativas de login. A senha do `adm` está em `application.properties` por ser uma PoC.
