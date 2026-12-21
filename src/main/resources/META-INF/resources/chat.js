@@ -154,20 +154,33 @@
     estado.itens.push({ tipo: 'usuario', texto: mensagem });
     salvar();
     desenhar();
-    // Em vez de "processando": cada chamada do servidor aparece em uma linha, enquanto acontece.
+    // Em vez de "processando": uma única linha com a contagem de etapas e o tempo correndo.
+    // O que foi feito por baixo dos panos só aparece se a pessoa clicar.
     const turno = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-    const vivo = document.createElement('div');
+    const inicio = Date.now();
+    const vivo = document.createElement('details');
     vivo.className = 'passos passos-vivo';
+    const cab = document.createElement('summary');
+    cab.innerHTML = '<span class="digitando"><span></span><span></span><span></span></span><span class="passos-contagem"></span>';
+    vivo.appendChild(cab);
     const espera = document.createElement('div');
     espera.className = 'passo-espera';
-    espera.innerHTML = '<span class="digitando"><span></span><span></span><span></span></span><span class="passo-agora">iniciando…</span>';
+    espera.innerHTML = '<span class="passo-agora">iniciando…</span>';
     vivo.appendChild(espera);
     lista.appendChild(vivo);
     lista.scrollTop = lista.scrollHeight;
     enviar.disabled = true;
 
+    function contar() {
+      const n = vistos.length;
+      cab.querySelector('.passos-contagem').textContent = 'Passo a passo · ' + n + (n === 1 ? ' etapa' : ' etapas') +
+        ' · ' + ((Date.now() - inicio) / 1000).toFixed(1).replace('.', ',') + ' s';
+    }
+    const relogio = setInterval(contar, 100);
+
     let vistos = [];
     let ativo = true;
+    contar();
     function receber(passos) {
       passos.forEach(p => {
         if (p.n > vistos.length) {
@@ -175,7 +188,8 @@
           vivo.insertBefore(linhaPasso(p), espera);
         }
       });
-      lista.scrollTop = lista.scrollHeight;
+      contar();
+      if (vivo.open) { lista.scrollTop = lista.scrollHeight; }
     }
     (async function acompanhar() {
       while (ativo) {
@@ -195,11 +209,13 @@
     try {
       const d = await chamar('/chat/mensagem', { texto: mensagem, turno: turno });
       ativo = false;
+      clearInterval(relogio);
       if ((d.passos || []).length) { estado.itens.push({ tipo: 'passos', passos: d.passos }); }
       (d.propostas || []).forEach(p => estado.itens.push({ tipo: 'proposta', id: p.id, titulo: p.titulo, campos: p.campos }));
       estado.itens.push({ tipo: 'cesinhaia', texto: d.texto || '' });
     } catch (e) {
       ativo = false;
+      clearInterval(relogio);
       if (vistos.length) { estado.itens.push({ tipo: 'passos', passos: vistos }); }
       estado.itens.push({ tipo: 'erro', texto: e.message });
     }

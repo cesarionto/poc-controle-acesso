@@ -118,3 +118,5 @@ fieldset:disabled .btn, fieldset:disabled .campo { opacity: .6; cursor: not-allo
   white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14rem; overflow-y: auto; font-size: 0.72rem; color: #334155; }
 .passo-espera { display: flex; align-items: center; gap: 0.45rem; padding: 0.15rem 0.4rem; margin-left: 0.2rem; border-left: 2px solid #e2e8f0; color: #94a3b8; }
 .passo-espera .digitando { padding: 0; }
+.passos-vivo > summary .digitando { padding: 0; }
+.passos-contagem { font-variant-numeric: tabular-nums; }
