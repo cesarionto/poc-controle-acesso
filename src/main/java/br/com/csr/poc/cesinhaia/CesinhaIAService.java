@@ -372,7 +372,21 @@ public class CesinhaIAService {
         sb.append("Se uma ferramenta devolver sem_acesso, ou se não houver ferramenta para o pedido, diga que a pessoa ");
         sb.append("não tem acesso a essa operação, sem especular sobre os dados. ");
         if (disponiveis.isEmpty()) {
-            sb.append("Nesta conversa não há nenhuma ferramenta disponível para esta pessoa.");
+            sb.append("Nesta conversa não há nenhuma ferramenta disponível para esta pessoa. ");
+        }
+        // O modelo não recebe as ferramentas bloqueadas; sem saber o motivo, ele pediria dados para uma
+        // operação que não pode acontecer. Aqui ele fica sabendo o que está fora e por quê.
+        StringBuilder fora = new StringBuilder();
+        for (Ferramenta f : catalogo.todas()) {
+            if (!disponiveis.contains(f)) {
+                Decisao d = autorizacao.avaliar(u, f.permissao, null, Origem.PESSOA_COM_CESINHAIA);
+                fora.append("\n- ").append(f.descricao).append(" Motivo: ").append(d.mensagem());
+            }
+        }
+        if (fora.length() > 0) {
+            sb.append("\nOperações INDISPONÍVEIS para esta pessoa agora:").append(fora);
+            sb.append("\nSe o pedido depender de uma operação indisponível, não peça dados, não ofereça alternativa ");
+            sb.append("que dependa dela e não diga que vai fazer: responda de imediato que não é possível e informe o motivo acima.");
         }
         return sb.toString();
     }
