@@ -1,0 +1,27 @@
+{#include base}
+{#titulo}Usuários{/titulo}
+{#conteudo}
+<div class="barra">
+  <h1 class="titulo">Administração de acessos</h1>
+  <a href="/admin/usuarios/novo" class="btn btn-primario">Novo usuário</a>
+</div>
+{#include admin/abas aba='usuarios' /}
+<p class="text-sm text-slate-500 mb-3">O usuário não recebe permissão direta: tudo vem dos grupos de acesso a que pertence.</p>
+<div class="cartao p-0 overflow-hidden">
+  <table class="tabela">
+    <thead><tr><th>Nome</th><th>Login</th><th>Grupos de acesso</th><th>Situação</th><th></th></tr></thead>
+    <tbody>
+      {#for u in usuarios}
+      <tr>
+        <td class="font-medium">{u.nome}</td>
+        <td>{u.login}</td>
+        <td>{#for g in u.grupos}<span class="etiqueta">{g.titulo}</span>{/for}</td>
+        <td>{#if u.ativo}<span class="etiqueta etiqueta-ok">Ativo</span>{#else}<span class="etiqueta etiqueta-off">Inativo</span>{/if}</td>
+        <td class="acoes"><a class="btn" href="/admin/usuarios/{u.id}">Editar</a></td>
+      </tr>
+      {/for}
+    </tbody>
+  </table>
+</div>
+{/conteudo}
+{/include}

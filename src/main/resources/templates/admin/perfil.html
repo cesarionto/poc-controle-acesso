@@ -1,0 +1,54 @@
+{#include base}
+{#titulo}Perfil de acesso{/titulo}
+{#conteudo}
+<h1 class="titulo">Perfil de acesso</h1>
+{#include admin/abas aba='perfis' /}
+{#if p.deFabrica}
+<div class="aviso aviso-info">Perfil de fábrica: não é editável. Para ajustar, volte à lista e use Duplicar.</div>
+{/if}
+<form method="post" action="{acao}" class="cartao max-w-3xl">
+  <fieldset {#if p.deFabrica}disabled{/if}>
+    <label class="rotulo" for="titulo">Título</label>
+    <input class="campo" id="titulo" name="titulo" value="{p.titulo ?: ''}" required>
+    <label class="rotulo mt-3" for="descricao">Descrição</label>
+    <input class="campo" id="descricao" name="descricao" value="{p.descricao ?: ''}">
+    <label class="marcar mt-4"><input type="checkbox" name="ativo" {#if p.ativo}checked{/if}> Perfil ativo</label>
+
+    <div class="flex items-center justify-between mt-5 mb-2">
+      <span class="rotulo mb-0">Permissões</span>
+      <span class="flex gap-2">
+        <button type="button" class="btn" data-marcar="ver">Só consulta</button>
+        <button type="button" class="btn" data-marcar="todas">Todas</button>
+        <button type="button" class="btn" data-marcar="nenhuma">Desmarcar</button>
+      </span>
+    </div>
+    <div class="border border-slate-200 rounded-lg overflow-hidden">
+      <table class="tabela">
+        <thead><tr><th>Módulo</th><th>Tipo de registro</th><th>Ações</th></tr></thead>
+        <tbody>
+          {#for l in linhas}
+          <tr class="{#if !l.moduloAtivo}opacity-50{/if}">
+            <td class="font-medium">{l.modulo} {#if !l.moduloAtivo}<span class="etiqueta etiqueta-off">Módulo desligado</span>{/if}</td>
+            <td>{l.tipoRegistro}</td>
+            <td>
+              <div class="flex flex-wrap gap-x-5 gap-y-1">
+                {#for c in l.celulas}
+                <label class="marcar"><input type="checkbox" name="permissoes" value="{c.codigo}" data-acao="{c.acao}" {#if c.marcado}checked{/if} {#if !l.moduloAtivo}disabled{/if}> {c.rotulo}</label>
+                {/for}
+              </div>
+            </td>
+          </tr>
+          {/for}
+        </tbody>
+      </table>
+    </div>
+    <p class="text-xs text-slate-400 mt-2">Permissões de módulo desligado não são oferecidas; as que o perfil já tinha ficam guardadas, sem efeito.</p>
+    <div class="flex gap-2 mt-5">
+      <button class="btn btn-primario">Salvar</button>
+      <a class="btn" href="/admin/perfis">Cancelar</a>
+    </div>
+  </fieldset>
+</form>
+<script src="/perfil.js"></script>
+{/conteudo}
+{/include}

@@ -1,0 +1,38 @@
+{#include base}
+{#titulo}Grupo de acesso{/titulo}
+{#conteudo}
+<h1 class="titulo">Grupo de acesso</h1>
+{#include admin/abas aba='grupos' /}
+<form method="post" action="{acao}" class="cartao max-w-2xl">
+  <label class="rotulo" for="titulo">Título</label>
+  <input class="campo" id="titulo" name="titulo" value="{g.titulo ?: ''}" required>
+  <label class="rotulo mt-3" for="descricao">Descrição</label>
+  <input class="campo" id="descricao" name="descricao" value="{g.descricao ?: ''}">
+  <label class="rotulo mt-3" for="grupoNoProvedor">Nome do grupo no LDAP/SSO</label>
+  <input class="campo" id="grupoNoProvedor" name="grupoNoProvedor" value="{g.grupoNoProvedor ?: ''}">
+  <p class="text-xs text-slate-400 mt-1">Informativo na PoC: no produto, é por ele que o primeiro login associa a pessoa ao grupo.</p>
+
+  <label class="marcar mt-4"><input type="checkbox" name="ativo" {#if g.ativo}checked{/if}> Grupo ativo</label>
+
+  <div class="rotulo mt-5">Acesso</div>
+  <label class="opcao">
+    <input type="checkbox" name="somenteProprios" {#if g.somenteProprios}checked{/if}>
+    <span><span class="font-medium">Somente registros próprios</span><br><span class="text-xs text-slate-500">As permissões deste grupo valem apenas sobre o que a própria pessoa registrou (na PoC: as vendas dela).</span></span>
+  </label>
+
+  <div class="rotulo mt-5">Perfis de acesso</div>
+  <div class="space-y-2">
+    {#for p in perfis}
+    <label class="opcao">
+      <input type="checkbox" name="perfis" value="{p.id}" {#if p.marcado}checked{/if}>
+      <span><span class="font-medium">{p.titulo}</span><br><span class="text-xs text-slate-500">{p.descricao ?: ''}</span></span>
+    </label>
+    {/for}
+  </div>
+  <div class="flex gap-2 mt-5">
+    <button class="btn btn-primario">Salvar</button>
+    <a class="btn" href="/admin/grupos">Cancelar</a>
+  </div>
+</form>
+{/conteudo}
+{/include}

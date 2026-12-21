@@ -1,0 +1,26 @@
+{#include base}
+{#titulo}Produto{/titulo}
+{#conteudo}
+<h1 class="titulo">Produto</h1>
+<form method="post" action="{acao}" class="cartao max-w-xl">
+  <label class="rotulo" for="nome">Nome</label>
+  <input class="campo" id="nome" name="nome" value="{produto.nome ?: ''}" required>
+  <label class="rotulo mt-3" for="descricao">Descrição</label>
+  <textarea class="campo" id="descricao" name="descricao" rows="3">{produto.descricao ?: ''}</textarea>
+  <div class="grid grid-cols-2 gap-3 mt-3">
+    <div>
+      <label class="rotulo" for="preco">Preço (R$)</label>
+      <input class="campo" id="preco" name="preco" type="number" step="0.01" min="0" value="{produto.preco}" required>
+    </div>
+    <div>
+      <label class="rotulo" for="estoque">Quantidade em estoque</label>
+      <input class="campo" id="estoque" name="estoque" type="number" step="1" min="0" value="{produto.estoque}" required>
+    </div>
+  </div>
+  <div class="flex gap-2 mt-5">
+    <button class="btn btn-primario">Salvar</button>
+    <a class="btn" href="/produtos">Cancelar</a>
+  </div>
+</form>
+{/conteudo}
+{/include}

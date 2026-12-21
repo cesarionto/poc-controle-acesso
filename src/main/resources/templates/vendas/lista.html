@@ -1,0 +1,40 @@
+{#include base}
+{#titulo}Vendas{/titulo}
+{#conteudo}
+<div class="barra">
+  <h1 class="titulo">Vendas</h1>
+  {#if sessao.pode('vendas.venda.criar')}<a href="/vendas/nova" class="btn btn-primario">Nova venda</a>{/if}
+</div>
+{#if somenteProprios}
+<p class="text-sm text-slate-500 mb-3">O seu acesso alcança apenas as vendas registradas por você.</p>
+{/if}
+<div class="cartao p-0 overflow-hidden">
+  <table class="tabela">
+    <thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Itens</th><th>Vendedor</th><th class="num">Total</th><th></th></tr></thead>
+    <tbody>
+      {#for v in vendas}
+      <tr>
+        <td>{v.id}</td>
+        <td>{v.data.dataHora}</td>
+        <td class="font-medium">{v.cliente.nome}</td>
+        <td>
+          {#for i in v.itens}<div>{i.quantidade} × {i.produto.nome}</div>{/for}
+          {#if v.descontoPct.signum > 0}<div class="text-xs text-slate-500">Desconto: {v.descontoPct}%</div>{/if}
+        </td>
+        <td>{v.vendedor.nome}</td>
+        <td class="num font-medium">{v.total.moeda}</td>
+        <td class="acoes">
+          {#if sessao.pode('vendas.venda.editar')}<a class="btn" href="/vendas/{v.id}/editar">Editar</a>{/if}
+          {#if sessao.pode('vendas.venda.excluir')}
+          <form method="post" action="/vendas/{v.id}/excluir" onsubmit="return confirm('Excluir esta venda? O estoque será devolvido.')"><button class="btn btn-perigo">Excluir</button></form>
+          {/if}
+        </td>
+      </tr>
+      {#else}
+      <tr><td colspan="7" class="vazio">Nenhuma venda registrada.</td></tr>
+      {/for}
+    </tbody>
+  </table>
+</div>
+{/conteudo}
+{/include}

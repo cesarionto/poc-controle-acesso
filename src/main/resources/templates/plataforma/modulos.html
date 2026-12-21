@@ -1,0 +1,55 @@
+{#include base}
+{#titulo}Plataforma{/titulo}
+{#conteudo}
+<h1 class="titulo">Plataforma · módulos e funcionalidades</h1>
+<div class="aviso aviso-info">Tela do operador Perinity. Não aparece em nenhum menu e exige a permissão restrita <span class="font-mono">plataforma.modulo.gerenciar</span>. O estado fica no banco: não há servidor de licenças nem variável de ambiente.</div>
+
+<h2 class="subtitulo">Módulos contratados</h2>
+<div class="cartao p-0 overflow-hidden mb-6">
+  <table class="tabela">
+    <thead><tr><th>Módulo</th><th>Descrição</th><th>Depende de</th><th>Situação</th><th></th></tr></thead>
+    <tbody>
+      {#for m in modulos}
+      <tr>
+        <td class="font-medium">{m.nome} <span class="font-mono text-xs text-slate-400">{m.codigo}</span></td>
+        <td class="text-sm">{m.descricao}</td>
+        <td class="font-mono text-xs">{m.dependeDe ?: ''}</td>
+        <td>{#if m.ativo}<span class="etiqueta etiqueta-ok">Ligado</span>{#else}<span class="etiqueta etiqueta-off">Desligado</span>{/if}</td>
+        <td class="acoes">
+          {#if m.fixo}
+          <span class="text-xs text-slate-400">Base do sistema</span>
+          {#else}
+          <form method="post" action="/plataforma/modulos/{m.codigo}/alternar"><button class="btn">{#if m.ativo}Desligar{#else}Ligar{/if}</button></form>
+          {/if}
+        </td>
+      </tr>
+      {/for}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="subtitulo">Funcionalidades (feature flags)</h2>
+<p class="text-sm text-slate-500 mb-3">O catálogo e o estágio vêm do código; o banco guarda só se está ligada nesta instalação. Funcionalidade não homologada não pode ser ligada.</p>
+<div class="cartao p-0 overflow-hidden">
+  <table class="tabela">
+    <thead><tr><th>Funcionalidade</th><th>Módulo</th><th>Estágio</th><th>Situação</th><th></th></tr></thead>
+    <tbody>
+      {#for f in flags}
+      <tr>
+        <td><span class="font-medium">{f.nome}</span> <span class="font-mono text-xs text-slate-400">{f.codigo}</span><br><span class="text-xs text-slate-500">{f.descricao}</span></td>
+        <td class="font-mono text-xs">{f.modulo}</td>
+        <td>{#if f.podeLigar}<span class="etiqueta">{f.estagio}</span>{#else}<span class="etiqueta etiqueta-erro">{f.estagio}</span>{/if}</td>
+        <td>
+          {#if f.ligada}<span class="etiqueta etiqueta-ok">Ligada</span>{#else}<span class="etiqueta etiqueta-off">Desligada</span>{/if}
+          {#if f.ligada}{#if !f.emEfeito}<div class="text-xs text-slate-500 mt-1">Sem efeito: módulo desligado</div>{/if}{/if}
+        </td>
+        <td class="acoes">
+          <form method="post" action="/plataforma/modulos/funcionalidades/{f.codigo}/alternar"><button class="btn">{#if f.ligada}Desligar{#else}Ligar{/if}</button></form>
+        </td>
+      </tr>
+      {/for}
+    </tbody>
+  </table>
+</div>
+{/conteudo}
+{/include}

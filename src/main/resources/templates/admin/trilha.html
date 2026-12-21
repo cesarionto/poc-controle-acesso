@@ -1,0 +1,27 @@
+{#include base}
+{#titulo}Trilha{/titulo}
+{#conteudo}
+<h1 class="titulo">Administração de acessos</h1>
+{#include admin/abas aba='trilha' /}
+<p class="text-sm text-slate-500 mb-3">Tentativas negadas, alterações de dados e tudo o que passou pela assistente (últimos 200 registros).</p>
+<div class="cartao p-0 overflow-hidden">
+  <table class="tabela">
+    <thead><tr><th>Quando</th><th>Usuário</th><th>Origem</th><th>Permissão</th><th>Recurso</th><th>Resultado</th></tr></thead>
+    <tbody>
+      {#for t in registros}
+      <tr>
+        <td class="whitespace-nowrap">{t.quando.dataHora}</td>
+        <td>{t.login}</td>
+        <td class="text-xs">{t.origem}</td>
+        <td class="font-mono text-xs">{t.permissao}</td>
+        <td class="text-sm">{t.recurso ?: ''}</td>
+        <td>{#if t.permitido}<span class="etiqueta etiqueta-ok">Permitido</span>{#else}<span class="etiqueta etiqueta-erro">Negado · {t.motivo}</span>{/if}</td>
+      </tr>
+      {#else}
+      <tr><td colspan="6" class="vazio">Nada registrado ainda.</td></tr>
+      {/for}
+    </tbody>
+  </table>
+</div>
+{/conteudo}
+{/include}

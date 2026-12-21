@@ -1,0 +1,35 @@
+{#include base}
+{#titulo}Produtos{/titulo}
+{#conteudo}
+<div class="barra">
+  <h1 class="titulo">Produtos</h1>
+  <div class="flex gap-2">
+    {#if sessao.flag('produtos.exportar_csv')}<a href="/produtos/exportar" class="btn">Exportar CSV</a>{/if}
+    {#if sessao.pode('produtos.produto.criar')}<a href="/produtos/novo" class="btn btn-primario">Novo produto</a>{/if}
+  </div>
+</div>
+<div class="cartao p-0 overflow-hidden">
+  <table class="tabela">
+    <thead><tr><th>Nome</th><th>Descrição</th><th class="num">Preço</th><th class="num">Estoque</th><th></th></tr></thead>
+    <tbody>
+      {#for p in produtos}
+      <tr>
+        <td class="font-medium">{p.nome}</td>
+        <td>{p.descricao ?: ''}</td>
+        <td class="num">{p.preco.moeda}</td>
+        <td class="num">{p.estoque}</td>
+        <td class="acoes">
+          {#if sessao.pode('produtos.produto.editar')}<a class="btn" href="/produtos/{p.id}/editar">Editar</a>{/if}
+          {#if sessao.pode('produtos.produto.excluir')}
+          <form method="post" action="/produtos/{p.id}/excluir" onsubmit="return confirm('Excluir este produto?')"><button class="btn btn-perigo">Excluir</button></form>
+          {/if}
+        </td>
+      </tr>
+      {#else}
+      <tr><td colspan="5" class="vazio">Nenhum produto cadastrado.</td></tr>
+      {/for}
+    </tbody>
+  </table>
+</div>
+{/conteudo}
+{/include}

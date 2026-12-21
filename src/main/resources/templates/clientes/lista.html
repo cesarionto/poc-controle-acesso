@@ -1,0 +1,32 @@
+{#include base}
+{#titulo}Clientes{/titulo}
+{#conteudo}
+<div class="barra">
+  <h1 class="titulo">Clientes</h1>
+  {#if sessao.pode('clientes.cliente.criar')}<a href="/clientes/novo" class="btn btn-primario">Novo cliente</a>{/if}
+</div>
+<div class="cartao p-0 overflow-hidden">
+  <table class="tabela">
+    <thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>CPF/CNPJ</th><th></th></tr></thead>
+    <tbody>
+      {#for c in clientes}
+      <tr>
+        <td class="font-medium">{c.nome}</td>
+        <td>{c.email ?: ''}</td>
+        <td>{c.telefone ?: ''}</td>
+        <td>{c.cpfCnpj ?: ''}</td>
+        <td class="acoes">
+          {#if sessao.pode('clientes.cliente.editar')}<a class="btn" href="/clientes/{c.id}/editar">Editar</a>{/if}
+          {#if sessao.pode('clientes.cliente.excluir')}
+          <form method="post" action="/clientes/{c.id}/excluir" onsubmit="return confirm('Excluir este cliente?')"><button class="btn btn-perigo">Excluir</button></form>
+          {/if}
+        </td>
+      </tr>
+      {#else}
+      <tr><td colspan="5" class="vazio">Nenhum cliente cadastrado.</td></tr>
+      {/for}
+    </tbody>
+  </table>
+</div>
+{/conteudo}
+{/include}

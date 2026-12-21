@@ -1,0 +1,52 @@
+{#include base}
+{#titulo}Venda{/titulo}
+{#conteudo}
+<h1 class="titulo">{#if nova}Nova venda{#else}Venda nº {venda.id}{/if}</h1>
+<form method="post" action="{acao}" class="cartao max-w-3xl" id="venda-form">
+  <label class="rotulo" for="clienteId">Cliente</label>
+  <select class="campo" id="clienteId" name="clienteId" required>
+    <option value="">Selecione…</option>
+    {#for c in clientes}
+    <option value="{c.id}" {#if clienteId == c.id}selected{/if}>{c.nome}</option>
+    {/for}
+  </select>
+
+  <div class="flex items-center justify-between mt-5 mb-2">
+    <span class="rotulo mb-0">Produtos</span>
+    <button type="button" class="btn" id="venda-adicionar">Adicionar produto</button>
+  </div>
+  <div id="venda-itens" class="space-y-2">
+    {#for item in itens}
+    <div class="venda-linha">
+      <select class="campo" name="produtoId" required>
+        <option value="">Selecione…</option>
+        {#for p in produtos}
+        <option value="{p.id}" data-preco="{p.preco}" {#if item.produtoId == p.id}selected{/if}>{p.nome} · {p.preco.moeda} · estoque {p.estoque}</option>
+        {/for}
+      </select>
+      <input class="campo" name="quantidade" type="number" min="1" step="1" value="{item.quantidade}" required aria-label="Quantidade">
+      <span class="venda-subtotal">R$ 0,00</span>
+      <button type="button" class="btn venda-remover" aria-label="Remover produto">Remover</button>
+    </div>
+    {/for}
+  </div>
+
+  {#if sessao.flag('vendas.desconto')}
+  <div class="mt-4 max-w-[12rem]">
+    <label class="rotulo" for="desconto">Desconto (%)</label>
+    <input class="campo" id="desconto" name="desconto" type="number" min="0" max="100" step="0.01" value="{venda.descontoPct}">
+  </div>
+  {/if}
+
+  <div class="flex items-center justify-between mt-6 pt-4 border-t border-slate-200">
+    <div class="text-lg">Total: <span id="venda-total" class="font-semibold">R$ 0,00</span></div>
+    <div class="flex gap-2">
+      <a class="btn" href="/vendas">Cancelar</a>
+      <button class="btn btn-primario">Salvar venda</button>
+    </div>
+  </div>
+  <p class="text-xs text-slate-400 mt-2">O total é recalculado no servidor e o estoque é baixado ao salvar.</p>
+</form>
+<script src="/venda.js"></script>
+{/conteudo}
+{/include}

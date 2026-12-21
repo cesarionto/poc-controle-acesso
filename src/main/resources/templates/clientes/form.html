@@ -1,0 +1,20 @@
+{#include base}
+{#titulo}Cliente{/titulo}
+{#conteudo}
+<h1 class="titulo">Cliente</h1>
+<form method="post" action="{acao}" class="cartao max-w-xl">
+  <label class="rotulo" for="nome">Nome</label>
+  <input class="campo" id="nome" name="nome" value="{cliente.nome ?: ''}" required>
+  <label class="rotulo mt-3" for="email">E-mail</label>
+  <input class="campo" id="email" name="email" type="email" value="{cliente.email ?: ''}">
+  <label class="rotulo mt-3" for="telefone">Telefone</label>
+  <input class="campo" id="telefone" name="telefone" value="{cliente.telefone ?: ''}">
+  <label class="rotulo mt-3" for="cpfCnpj">CPF/CNPJ</label>
+  <input class="campo" id="cpfCnpj" name="cpfCnpj" value="{cliente.cpfCnpj ?: ''}">
+  <div class="flex gap-2 mt-5">
+    <button class="btn btn-primario">Salvar</button>
+    <a class="btn" href="/clientes">Cancelar</a>
+  </div>
+</form>
+{/conteudo}
+{/include}

@@ -1,0 +1,28 @@
+{#include base}
+{#titulo}Início{/titulo}
+{#conteudo}
+<h1 class="titulo">Olá, {sessao.nome}</h1>
+<p class="text-slate-500 mb-6">Aqui aparecem apenas os módulos ligados nesta instalação e que o seu acesso alcança.</p>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+  {#for item in sessao.menu}
+  <a href="{item.rota}" class="cartao cartao-link">
+    <div class="font-semibold text-slate-900">{item.nome}</div>
+    <div class="text-sm text-slate-500 mt-1">{item.descricao}</div>
+  </a>
+  {/for}
+  {#if sessao.admin}
+  <a href="/admin/usuarios" class="cartao cartao-link">
+    <div class="font-semibold text-slate-900">Administração de acessos</div>
+    <div class="text-sm text-slate-500 mt-1">Usuários, grupos de acesso, perfis de acesso e trilha.</div>
+  </a>
+  {/if}
+</div>
+
+{#if sessao.menu.isEmpty}
+{#if !sessao.admin}
+<div class="cartao mt-4 text-slate-500">Nenhum módulo disponível para o seu acesso. Fale com o administrador.</div>
+{/if}
+{/if}
+{/conteudo}
+{/include}

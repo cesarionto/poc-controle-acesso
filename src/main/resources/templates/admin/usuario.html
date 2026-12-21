@@ -1,0 +1,59 @@
+{#include base}
+{#titulo}Usuário{/titulo}
+{#conteudo}
+<h1 class="titulo">{#if novo}Novo usuário{#else}Usuário: {u.nome}{/if}</h1>
+{#include admin/abas aba='usuarios' /}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+  <form method="post" action="{acao}" class="cartao">
+    <label class="rotulo" for="nome">Nome</label>
+    <input class="campo" id="nome" name="nome" value="{u.nome ?: ''}" required>
+    <div class="grid grid-cols-2 gap-3 mt-3">
+      <div>
+        <label class="rotulo" for="login">Login</label>
+        <input class="campo" id="login" name="login" value="{u.login ?: ''}" required>
+      </div>
+      <div>
+        <label class="rotulo" for="senha">Senha {#if !novo}<span class="text-slate-400 font-normal">(em branco mantém)</span>{/if}</label>
+        <input class="campo" id="senha" name="senha" type="password" autocomplete="new-password" {#if novo}required{/if}>
+      </div>
+    </div>
+    <label class="rotulo mt-3" for="email">E-mail</label>
+    <input class="campo" id="email" name="email" type="email" value="{u.email ?: ''}">
+    <label class="marcar mt-4"><input type="checkbox" name="ativo" {#if u.ativo}checked{/if}> Usuário ativo</label>
+
+    <div class="rotulo mt-5">Grupos de acesso</div>
+    <div class="space-y-2">
+      {#for g in grupos}
+      <label class="opcao">
+        <input type="checkbox" name="grupos" value="{g.id}" {#if g.marcado}checked{/if}>
+        <span><span class="font-medium">{g.titulo}</span><br><span class="text-xs text-slate-500">{g.descricao}</span></span>
+      </label>
+      {/for}
+    </div>
+    <div class="flex gap-2 mt-5">
+      <button class="btn btn-primario">Salvar</button>
+      <a class="btn" href="/admin/usuarios">Cancelar</a>
+    </div>
+  </form>
+
+  {#if !novo}
+  <div class="cartao p-0 overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-200">
+      <div class="font-semibold">Permissões efetivas</div>
+      <div class="text-xs text-slate-500">Por que esta pessoa pode: a permissão, o grupo e o perfil que a concedem.</div>
+    </div>
+    <table class="tabela">
+      <thead><tr><th>Permissão</th><th>Grupo</th><th>Perfil</th><th>Efeito</th></tr></thead>
+      <tbody>
+        {#for e in efetivas}
+        <tr><td class="font-mono text-xs">{e.permissao}</td><td>{e.grupo}</td><td>{e.perfil}</td><td class="text-xs">{e.estado}</td></tr>
+        {#else}
+        <tr><td colspan="4" class="vazio">Nenhuma permissão: o usuário não está em nenhum grupo com perfil.</td></tr>
+        {/for}
+      </tbody>
+    </table>
+  </div>
+  {/if}
+</div>
+{/conteudo}
+{/include}

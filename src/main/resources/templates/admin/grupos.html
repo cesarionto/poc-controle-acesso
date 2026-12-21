@@ -1,0 +1,28 @@
+{#include base}
+{#titulo}Grupos de acesso{/titulo}
+{#conteudo}
+<div class="barra">
+  <h1 class="titulo">Administração de acessos</h1>
+  <a href="/admin/grupos/novo" class="btn btn-primario">Novo grupo</a>
+</div>
+{#include admin/abas aba='grupos' /}
+<p class="text-sm text-slate-500 mb-3">O grupo de acesso junta os perfis (o que pode ser feito) e o Acesso (sobre quais registros).</p>
+<div class="cartao p-0 overflow-hidden">
+  <table class="tabela">
+    <thead><tr><th>Grupo</th><th>Perfis e Acesso</th><th>Grupo no provedor</th><th class="num">Usuários</th><th>Situação</th><th></th></tr></thead>
+    <tbody>
+      {#for l in grupos}
+      <tr>
+        <td class="font-medium">{l.grupo.titulo}</td>
+        <td class="text-sm">{l.resumo}</td>
+        <td class="font-mono text-xs">{l.grupo.grupoNoProvedor ?: ''}</td>
+        <td class="num">{l.usuarios}</td>
+        <td>{#if l.grupo.ativo}<span class="etiqueta etiqueta-ok">Ativo</span>{#else}<span class="etiqueta etiqueta-off">Inativo</span>{/if}</td>
+        <td class="acoes"><a class="btn" href="/admin/grupos/{l.grupo.id}">Editar</a></td>
+      </tr>
+      {/for}
+    </tbody>
+  </table>
+</div>
+{/conteudo}
+{/include}

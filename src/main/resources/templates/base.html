@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{#insert titulo}Painel{/} · PoC Controle de Acesso</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center gap-6">
+      <a href="/" class="font-semibold text-slate-900 flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-red-600"></span> GRC · PoC de acesso
+      </a>
+      <nav class="flex items-center gap-1 text-sm">
+        <a class="nav" href="/">Início</a>
+        {#for item in sessao.menu}
+        <a class="nav" href="{item.rota}">{item.nome}</a>
+        {/for}
+        {#if sessao.admin}
+        <a class="nav" href="/admin/usuarios">Administração</a>
+        {/if}
+      </nav>
+      <div class="ml-auto flex items-center gap-3 text-sm">
+        <span class="text-slate-500">{sessao.nome} <span class="text-slate-400">({sessao.login})</span></span>
+        <form method="post" action="/login/sair"><button class="btn">Sair</button></form>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6">
+    {#if ok}<div class="aviso aviso-ok">{ok}</div>{/if}
+    {#if erro}<div class="aviso aviso-erro">{erro}</div>{/if}
+    {#insert conteudo}{/}
+  </main>
+
+  {#if sessao.chat}
+  <button id="chat-abrir" class="chat-botao" aria-label="Abrir assistente">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+  </button>
+  <section id="chat" class="chat-painel" hidden>
+    <header class="chat-topo">
+      <div>
+        <div class="font-semibold text-sm">Audara</div>
+        <div class="text-xs text-slate-500">Age em seu nome, com as suas permissões</div>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="chat-limpar" class="chat-icone" title="Nova conversa">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button id="chat-fechar" class="chat-icone" title="Minimizar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+    </header>
+    <div id="chat-mensagens" class="chat-mensagens"></div>
+    <form id="chat-form" class="chat-entrada">
+      <textarea id="chat-texto" rows="1" placeholder="Pergunte algo…" autocomplete="off"></textarea>
+      <button id="chat-enviar" type="submit" aria-label="Enviar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      </button>
+    </form>
+  </section>
+  <script src="/chat.js"></script>
+  {/if}
+</body>
+</html>

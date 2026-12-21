@@ -1,0 +1,30 @@
+{#include base}
+{#titulo}Perfis de acesso{/titulo}
+{#conteudo}
+<div class="barra">
+  <h1 class="titulo">Administração de acessos</h1>
+  <a href="/admin/perfis/novo" class="btn btn-primario">Novo perfil</a>
+</div>
+{#include admin/abas aba='perfis' /}
+<p class="text-sm text-slate-500 mb-3">O perfil de acesso é um conjunto de permissões de um ou vários módulos. Ele chega às pessoas pelos grupos.</p>
+<div class="cartao p-0 overflow-hidden">
+  <table class="tabela">
+    <thead><tr><th>Perfil</th><th>Descrição</th><th class="num">Permissões</th><th>Situação</th><th></th></tr></thead>
+    <tbody>
+      {#for p in perfis}
+      <tr>
+        <td class="font-medium">{p.titulo} {#if p.deFabrica}<span class="etiqueta">De fábrica</span>{/if}</td>
+        <td class="text-sm">{p.descricao ?: ''}</td>
+        <td class="num">{p.permissoes.size}</td>
+        <td>{#if p.ativo}<span class="etiqueta etiqueta-ok">Ativo</span>{#else}<span class="etiqueta etiqueta-off">Inativo</span>{/if}</td>
+        <td class="acoes">
+          <a class="btn" href="/admin/perfis/{p.id}">{#if p.deFabrica}Ver{#else}Editar{/if}</a>
+          <form method="post" action="/admin/perfis/{p.id}/duplicar"><button class="btn">Duplicar</button></form>
+        </td>
+      </tr>
+      {/for}
+    </tbody>
+  </table>
+</div>
+{/conteudo}
+{/include}

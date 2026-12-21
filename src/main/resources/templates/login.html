@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar · PoC Controle de Acesso</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex items-center justify-center">
+  <form method="post" action="/login" class="cartao w-full max-w-sm">
+    <div class="flex items-center gap-2 mb-1">
+      <span class="inline-block w-2.5 h-2.5 rounded-full bg-red-600"></span>
+      <h1 class="font-semibold text-lg">GRC · PoC de acesso</h1>
+    </div>
+    <p class="text-sm text-slate-500 mb-5">Entre com o seu usuário.</p>
+    {#if erro}<div class="aviso aviso-erro">{erro}</div>{/if}
+    <label class="rotulo" for="login">Usuário</label>
+    <input class="campo" id="login" name="login" autofocus required>
+    <label class="rotulo mt-3" for="senha">Senha</label>
+    <input class="campo" id="senha" name="senha" type="password" required>
+    <button class="btn btn-primario w-full mt-5">Entrar</button>
+  </form>
+  <script>sessionStorage.removeItem("poc.chat");</script>
+</body>
+</html>
