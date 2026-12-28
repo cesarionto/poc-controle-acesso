@@ -1,7 +1,7 @@
 {#include base}
 {#titulo}Usuário{/titulo}
 {#conteudo}
-<h1 class="titulo">{#if novo}Novo usuário{#else}Usuário: {u.nome}{/if}</h1>
+<h1 class="titulo">{#if novo}Pré-cadastro de usuário{#else}Usuário: {u.nome}{/if}</h1>
 {#include admin/abas aba='usuarios' /}
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
   <form method="post" action="{acao}" class="cartao">
@@ -13,8 +13,8 @@
         <input class="campo" id="login" name="login" value="{u.login ?: ''}" required>
       </div>
       <div>
-        <label class="rotulo" for="senha">Senha {#if !novo}<span class="text-slate-400 font-normal">(em branco mantém)</span>{/if}</label>
-        <input class="campo" id="senha" name="senha" type="password" autocomplete="new-password" {#if novo}required{/if}>
+        <div class="rotulo">Identidade</div>
+        <div class="text-sm text-slate-500 pt-2">{#if u.subProvedor}Keycloak · já acessou{#else}Keycloak · aguardando o primeiro acesso{/if}</div>
       </div>
     </div>
     <label class="rotulo mt-3" for="email">E-mail</label>
@@ -22,11 +22,12 @@
     <label class="marcar mt-4"><input type="checkbox" name="ativo" {#if u.ativo}checked{/if}> Usuário ativo</label>
 
     <div class="rotulo mt-5">Grupos de acesso</div>
+    <p class="text-xs text-slate-500 mb-2">A senha fica no Keycloak. Grupo ligado a um grupo do provedor é governado por ele: a pessoa entra e sai conforme o Keycloak, e não pode ser marcada aqui.</p>
     <div class="space-y-2">
       {#for g in grupos}
       <label class="opcao">
-        <input type="checkbox" name="grupos" value="{g.id}" {#if g.marcado}checked{/if}>
-        <span><span class="font-medium">{g.titulo}</span><br><span class="text-xs text-slate-500">{g.descricao}</span></span>
+        <input type="checkbox" name="grupos" value="{g.id}" {#if g.marcado}checked{/if} {#if g.provedor}disabled{/if}>
+        <span><span class="font-medium">{g.titulo}</span>{#if g.provedor} <span class="etiqueta">provedor: {g.provedor}</span>{/if}<br><span class="text-xs text-slate-500">{g.descricao}</span></span>
       </label>
       {/for}
     </div>

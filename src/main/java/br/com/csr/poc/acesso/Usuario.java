@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Usuário: não tem permissão direta; tudo vem dos grupos de acesso. */
+/** Usuário: não tem senha aqui (quem autentica é o Keycloak) nem permissão direta; tudo vem dos grupos de acesso. */
 @Entity
 @Table(name = "usuario")
 public class Usuario extends PanacheEntity {
@@ -17,7 +17,10 @@ public class Usuario extends PanacheEntity {
     @Column(unique = true)
     public String login;
     public String email;
-    public String senhaHash;
+    /** Identificador da pessoa no Keycloak ("sub"). Vazio enquanto ela é só um pré-cadastro. */
+    @Column(unique = true)
+    public String subProvedor;
+    public java.time.LocalDateTime ultimoAcesso;
     public boolean ativo = true;
 
     @ManyToMany(fetch = FetchType.EAGER)

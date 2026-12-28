@@ -55,7 +55,8 @@ public class Paginas {
             }
         }
         return new VisaoSessao(u.nome, u.login, menu, permissoes.contains(Seed.ADMIN_ACESSO),
-                flags.contains(Funcionalidade.ASSISTENTE_CHAT.codigo), permissoes, flags);
+                flags.contains(Funcionalidade.ASSISTENTE_CHAT.codigo), permissoes, flags,
+                Integer.toHexString(String.valueOf(contexto.token()).hashCode()));
     }
 
     public Response negado(Decisao d) {

@@ -92,11 +92,11 @@ public class AdminResource {
     @POST
     @Path("/usuarios")
     public Response criarUsuario(@FormParam("nome") String nome, @FormParam("login") String login,
-            @FormParam("email") String email, @FormParam("senha") String senha, @FormParam("ativo") String ativo,
+            @FormParam("email") String email, @FormParam("ativo") String ativo,
             @FormParam("grupos") List<Long> grupoIds) {
         try {
-            admin.salvarUsuario(contexto.usuario(), null, nome, login, email, senha, ativo != null, grupoIds);
-            return Paginas.irOk("/admin/usuarios", "Usuário criado.");
+            admin.salvarUsuario(contexto.usuario(), null, nome, login, email, ativo != null, grupoIds);
+            return Paginas.irOk("/admin/usuarios", "Usuário pré-cadastrado. A senha e o primeiro acesso ficam no Keycloak.");
         } catch (RegraException e) {
             return Paginas.irErro("/admin/usuarios/novo", e.getMessage());
         }
@@ -105,10 +105,10 @@ public class AdminResource {
     @POST
     @Path("/usuarios/{id}")
     public Response salvarUsuario(@PathParam("id") Long id, @FormParam("nome") String nome,
-            @FormParam("login") String login, @FormParam("email") String email, @FormParam("senha") String senha,
+            @FormParam("login") String login, @FormParam("email") String email,
             @FormParam("ativo") String ativo, @FormParam("grupos") List<Long> grupoIds) {
         try {
-            admin.salvarUsuario(contexto.usuario(), id, nome, login, email, senha, ativo != null, grupoIds);
+            admin.salvarUsuario(contexto.usuario(), id, nome, login, email, ativo != null, grupoIds);
             return Paginas.irOk("/admin/usuarios", "Usuário alterado.");
         } catch (RegraException e) {
             return Paginas.irErro("/admin/usuarios/" + id, e.getMessage());
@@ -120,7 +120,8 @@ public class AdminResource {
         List<Opcao> opcoes = new ArrayList<>();
         for (Grupo g : Grupo.<Grupo>list("order by titulo")) {
             if (fornecedor || !AdminService.restrito(g)) {
-                opcoes.add(new Opcao(String.valueOf(g.id), g.titulo, descreverGrupo(g), u.id != null && u.noGrupo(g.id)));
+                opcoes.add(new Opcao(String.valueOf(g.id), g.titulo, descreverGrupo(g), u.id != null && u.noGrupo(g.id),
+                        br.com.csr.poc.acesso.IdentidadeService.governadoPeloProvedor(g) ? g.grupoNoProvedor : null));
             }
         }
         return paginas.de(usuario).data("u", u).data("acao", acao).data("novo", u.id == null)
@@ -312,12 +313,19 @@ public class AdminResource {
         public final String titulo;
         public final String descricao;
         public final boolean marcado;
+        /** Nome do grupo no provedor quando a participação é governada por ele; senão, vazio. */
+        public final String provedor;
 
         Opcao(String id, String titulo, String descricao, boolean marcado) {
+            this(id, titulo, descricao, marcado, null);
+        }
+
+        Opcao(String id, String titulo, String descricao, boolean marcado, String provedor) {
             this.id = id;
             this.titulo = titulo;
             this.descricao = descricao;
             this.marcado = marcado;
+            this.provedor = provedor == null ? "" : provedor;
         }
     }
 

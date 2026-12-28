@@ -12,11 +12,14 @@ public class VisaoSessao {
     public final List<ItemMenu> menu;
     public final boolean admin;
     public final boolean chat;
+    /** Rótulo curto da sessão do provedor: separa a conversa do chat guardada no navegador. */
+    public final String chave;
     private final Set<String> permissoes;
     private final Set<String> flags;
 
     public VisaoSessao(String nome, String login, List<ItemMenu> menu, boolean admin, boolean chat,
-            Set<String> permissoes, Set<String> flags) {
+            Set<String> permissoes, Set<String> flags, String chave) {
+        this.chave = chave;
         this.nome = nome;
         this.login = login;
         this.menu = menu;

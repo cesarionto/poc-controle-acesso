@@ -1,0 +1,170 @@
+{
+  "realm": "sistema-de-cesinha",
+  "enabled": true,
+  "displayName": "SISTEMA DE CESINHA (PoC)",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 60,
+  "groups": [
+    {
+      "name": "sistema-de-cesinha-administradores"
+    },
+    {
+      "name": "sistema-de-cesinha-vendedores"
+    },
+    {
+      "name": "sistema-de-cesinha-repositores"
+    },
+    {
+      "name": "csr-operacao"
+    }
+  ],
+  "users": [
+    {
+      "username": "adm",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Administrador",
+      "lastName": "da PoC",
+      "email": "adm@exemplo.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "murah",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/sistema-de-cesinha-administradores"
+      ]
+    },
+    {
+      "username": "vendedor",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Vendedor",
+      "lastName": "Um",
+      "email": "vendedor@exemplo.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "teste123",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/sistema-de-cesinha-vendedores"
+      ]
+    },
+    {
+      "username": "vendedor2",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Vendedor",
+      "lastName": "Dois",
+      "email": "vendedor2@exemplo.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "teste123",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/sistema-de-cesinha-vendedores"
+      ]
+    },
+    {
+      "username": "repositor",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Repositor",
+      "lastName": "Um",
+      "email": "repositor@exemplo.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "teste123",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/sistema-de-cesinha-repositores"
+      ]
+    },
+    {
+      "username": "novato",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Novato",
+      "lastName": "Sem Grupo",
+      "email": "novato@exemplo.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "teste123",
+          "temporary": false
+        }
+      ],
+      "groups": []
+    },
+    {
+      "username": "espertinho",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Espertinho",
+      "lastName": "do Provedor",
+      "email": "espertinho@exemplo.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "teste123",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/csr-operacao",
+        "/sistema-de-cesinha-vendedores"
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "poc-controle-acesso",
+      "name": "PoC Controle de Acesso",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "poc-dev-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8085/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8085"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:8085/*",
+        "backchannel.logout.url": "http://host.docker.internal:8085/back-channel-logout",
+        "backchannel.logout.session.required": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

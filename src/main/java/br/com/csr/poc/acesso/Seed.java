@@ -2,7 +2,6 @@ package br.com.csr.poc.acesso;
 
 import br.com.csr.poc.clientes.Cliente;
 import br.com.csr.poc.produtos.Produto;
-import io.quarkus.elytron.security.common.BcryptUtil;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -18,10 +17,9 @@ public class Seed {
     public static final String ADMIN_ACESSO = "ambiente.acesso.gerenciar";
     public static final String PLATAFORMA = "plataforma.modulo.gerenciar";
 
-    @ConfigProperty(name = "poc.admin.login")
-    String adminLogin;
-    @ConfigProperty(name = "poc.admin.senha")
-    String adminSenha;
+    /** Login (no Keycloak) de quem opera a instalação pelo fornecedor. */
+    @ConfigProperty(name = "poc.operador.login")
+    String operadorLogin;
 
     @Transactional
     void aoIniciar(@Observes StartupEvent e) {
@@ -70,16 +68,15 @@ public class Seed {
         }
 
         Grupo administradores = grupo("Administradores", "Administração do sistema no cliente.", "sistema-de-cesinha-administradores", false, administrador);
-        Grupo csr = grupo("Administrador CSR Software e Consultoria SISTEMA DE CESINHA", "Time CSR Software e Consultoria: operação da instalação.", "csr-operacao", false, operador);
+        Grupo csr = grupo("Administrador CSR Software e Consultoria SISTEMA DE CESINHA", "Time CSR Software e Consultoria: operação da instalação.", null, false, operador);
         grupo("Vendedores", "Equipe de vendas. Cada pessoa vê as próprias vendas.", "sistema-de-cesinha-vendedores", true, vendedor);
         grupo("Repositores", "Equipe de estoque.", "sistema-de-cesinha-repositores", false, repositor);
 
+        // Pré-cadastro do operador: sem senha (a identidade vem do Keycloak). O grupo restrito ao
+        // fornecedor é manual de propósito; o de administradores chega pelo grupo do provedor.
         Usuario adm = new Usuario();
-        adm.nome = "Administrador";
-        adm.login = adminLogin;
-        adm.email = "adm@exemplo.test";
-        adm.senhaHash = BcryptUtil.bcryptHash(adminSenha);
-        adm.grupos.add(administradores);
+        adm.nome = "Operador (pré-cadastro)";
+        adm.login = operadorLogin;
         adm.grupos.add(csr);
         adm.persist();
 

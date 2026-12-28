@@ -1,0 +1,44 @@
+# Infraestrutura local da PoC: PostgreSQL (dados da aplicação) e Keycloak (autenticação).
+# Tudo aqui é de desenvolvimento: usuários, senhas e segredo do cliente são de teste.
+#
+#   docker compose up -d            sobe os dois
+#   docker compose down -v          derruba e apaga os dados
+#
+# Para testar outra versão do Keycloak: KEYCLOAK_VERSION=26.7.1 docker compose up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: poc
+      POSTGRES_USER: poc
+      POSTGRES_PASSWORD: poc
+    ports:
+      - "5433:5432"
+    volumes:
+      - poc-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U poc -d poc"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.8}
+    command: start-dev --import-realm
+    environment:
+      # 26 em diante
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # até a 25
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    extra_hosts:
+      # deixa o Keycloak avisar a aplicação (logout por canal de retorno), que roda fora do Docker
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  poc-pgdata:

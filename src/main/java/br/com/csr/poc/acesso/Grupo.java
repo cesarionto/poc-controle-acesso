@@ -15,7 +15,10 @@ public class Grupo extends PanacheEntity {
     public String titulo;
     public String descricao;
     public boolean ativo = true;
-    /** Nome do grupo no provedor de identidade (LDAP/SSO). Só informativo na PoC. */
+    /**
+     * Nome do grupo no provedor de identidade (Keycloak, que pode espelhar LDAP/AD). Quando preenchido,
+     * a participação neste grupo é governada pelo provedor: segue a claim "groups" do token.
+     */
     public String grupoNoProvedor;
     /**
      * Acesso do grupo: quando marcado, as permissões concedidas por este grupo

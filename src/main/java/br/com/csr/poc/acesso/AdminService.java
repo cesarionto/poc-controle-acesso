@@ -1,6 +1,5 @@
 package br.com.csr.poc.acesso;
 
-import io.quarkus.elytron.security.common.BcryptUtil;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -29,16 +28,14 @@ public class AdminService {
     }
 
     @Transactional
-    public void salvarUsuario(Usuario ator, Long id, String nome, String login, String email, String senha,
+    public void salvarUsuario(Usuario ator, Long id, String nome, String login, String email,
             boolean ativo, List<Long> grupoIds) {
         if (nome == null || nome.isBlank() || login == null || login.isBlank()) {
             throw new RegraException("Informe nome e login.");
         }
         Usuario u;
         if (id == null) {
-            if (senha == null || senha.length() < 4) {
-                throw new RegraException("Defina uma senha com pelo menos 4 caracteres.");
-            }
+            // Pré-cadastro: a senha e a identidade ficam no Keycloak; aqui só se prepara o acesso.
             u = new Usuario();
         } else {
             u = Usuario.findById(id);
@@ -54,22 +51,20 @@ public class AdminService {
         u.login = login.trim();
         u.email = email;
         u.ativo = ativo;
-        if (senha != null && !senha.isBlank()) {
-            u.senhaHash = BcryptUtil.bcryptHash(senha);
-        }
-        // Usuário só recebe permissão por grupo. Grupos restritos ao fornecedor são preservados
-        // quando quem edita não é do time CSR Software e Consultoria.
+        // Usuário só recebe permissão por grupo. Ficam como estão: os grupos governados pelo provedor
+        // (quem decide é o Keycloak) e os restritos ao fornecedor, quando quem edita não é do time
+        // CSR Software e Consultoria.
         boolean fornecedor = ehFornecedor(ator);
         Set<Grupo> novos = new HashSet<>();
         for (Grupo g : u.grupos) {
-            if (restrito(g) && !fornecedor) {
+            if (IdentidadeService.governadoPeloProvedor(g) || (restrito(g) && !fornecedor)) {
                 novos.add(g);
             }
         }
         if (grupoIds != null) {
             for (Long gid : grupoIds) {
                 Grupo g = Grupo.findById(gid);
-                if (g != null && (fornecedor || !restrito(g))) {
+                if (g != null && !IdentidadeService.governadoPeloProvedor(g) && (fornecedor || !restrito(g))) {
                     novos.add(g);
                 }
             }
@@ -96,7 +91,7 @@ public class AdminService {
         }
         g.titulo = titulo.trim();
         g.descricao = descricao;
-        g.grupoNoProvedor = grupoNoProvedor;
+        g.grupoNoProvedor = grupoNoProvedor == null || grupoNoProvedor.isBlank() ? null : grupoNoProvedor.trim();
         g.ativo = ativo;
         g.somenteProprios = somenteProprios;
         g.perfis.clear();
@@ -106,6 +101,17 @@ public class AdminService {
                 if (p != null && (fornecedor || !restrito(p))) {
                     g.perfis.add(p);
                 }
+            }
+        }
+        if (g.grupoNoProvedor != null) {
+            if (restrito(g)) {
+                throw new RegraException("Grupo com permissão restrita ao fornecedor não pode ser governado pelo provedor "
+                        + "de identidade: deixe o nome do grupo no provedor em branco.");
+            }
+            Grupo outro = Grupo.find("grupoNoProvedor", g.grupoNoProvedor).firstResult();
+            if (outro != null && !outro.id.equals(g.id)) {
+                throw new RegraException("O grupo do provedor \"" + g.grupoNoProvedor + "\" já está ligado ao grupo \""
+                        + outro.titulo + "\".");
             }
         }
         g.persist();
@@ -168,10 +174,19 @@ public class AdminService {
         return copia;
     }
 
-    /** Sempre precisa existir ao menos um usuário ativo capaz de administrar os acessos. */
+    /**
+     * Sempre precisa existir um caminho para administrar os acessos: um usuário ativo com a permissão
+     * ou um grupo governado pelo provedor que a conceda (quem entra nele pelo Keycloak vira administrador).
+     */
     private void garantirAdministrador() {
         for (Usuario u : Usuario.<Usuario>listAll()) {
             if (autorizacao.permissoesEfetivas(u).contains(Seed.ADMIN_ACESSO)) {
+                return;
+            }
+        }
+        for (Grupo g : Grupo.<Grupo>listAll()) {
+            if (g.ativo && IdentidadeService.governadoPeloProvedor(g) && g.perfis.stream().anyMatch(
+                    p -> p.ativo && p.permissoes.stream().anyMatch(x -> x.codigo.equals(Seed.ADMIN_ACESSO)))) {
                 return;
             }
         }

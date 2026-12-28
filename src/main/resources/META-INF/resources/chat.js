@@ -9,7 +9,9 @@
   const form = document.getElementById('chat-form');
   const texto = document.getElementById('chat-texto');
   const enviar = document.getElementById('chat-enviar');
-  const CHAVE = 'poc.chat';
+  // Uma conversa por sessão do provedor: quem entra depois no mesmo navegador não vê a anterior.
+  const CHAVE = 'poc.chat.' + (painel.dataset.chave || '');
+  Object.keys(sessionStorage).forEach(k => { if (k.startsWith('poc.chat') && k !== CHAVE) { sessionStorage.removeItem(k); } });
   let estado = { aberto: false, itens: [] };
   try { estado = JSON.parse(sessionStorage.getItem(CHAVE)) || estado; } catch (e) { /* começa vazio */ }
 
@@ -122,12 +124,13 @@
   async function chamar(rota, corpo) {
     const r = await fetch(rota, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'JavaScript' },
       body: corpo ? JSON.stringify(corpo) : '{}'
     });
     let dados = {};
     try { dados = await r.json(); } catch (e) { /* resposta sem corpo */ }
-    if (r.status === 401) { window.location = '/login'; }
+    // 499: a sessão no Keycloak acabou; recarregar leva ao login.
+    if (r.status === 401 || r.status === 499) { window.location.reload(); }
     if (!r.ok) {
       const erro = new Error(dados.erro || 'Não foi possível concluir (' + r.status + ').');
       erro.passos = dados.passos || [];
@@ -196,7 +199,7 @@
         await new Promise(ok => setTimeout(ok, 350));
         if (!ativo) { break; }
         try {
-          const r = await fetch('/chat/passos?turno=' + turno + '&desde=' + vistos.length);
+          const r = await fetch('/chat/passos?turno=' + turno + '&desde=' + vistos.length, { headers: { 'X-Requested-With': 'JavaScript' } });
           if (r.ok && ativo) {
             const d = await r.json();
             receber(d.passos || []);

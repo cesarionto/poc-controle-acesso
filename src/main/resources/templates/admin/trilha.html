@@ -3,7 +3,7 @@
 {#conteudo}
 <h1 class="titulo">Administração de acessos</h1>
 {#include admin/abas aba='trilha' /}
-<p class="text-sm text-slate-500 mb-3">Tentativas negadas, alterações de dados e tudo o que passou pela assistente (últimos 200 registros).</p>
+<p class="text-sm text-slate-500 mb-3">Tentativas negadas, alterações de dados, grupos recebidos do Keycloak e tudo o que passou pela assistente (últimos 200 registros).</p>
 <div class="cartao p-0 overflow-hidden">
   <table class="tabela">
     <thead><tr><th>Quando</th><th>Usuário</th><th>Origem</th><th>Permissão</th><th>Recurso</th><th>Resultado</th></tr></thead>
@@ -15,7 +15,7 @@
         <td class="text-xs">{t.origem}</td>
         <td class="font-mono text-xs">{t.permissao}</td>
         <td class="text-sm">{t.recurso ?: ''}</td>
-        <td>{#if t.permitido}<span class="etiqueta etiqueta-ok">Permitido</span>{#else}<span class="etiqueta etiqueta-erro">Negado · {t.motivo}</span>{/if}</td>
+        <td>{#if t.permitido}<span class="etiqueta etiqueta-ok">{#if t.origem == 'PROVEDOR'}Sincronizado{#else}Permitido{/if}</span>{#if t.origem == 'PROVEDOR'}<div class="text-xs text-slate-500 mt-1">{t.motivo}</div>{/if}{#else}<span class="etiqueta etiqueta-erro">Negado · {t.motivo}</span>{/if}</td>
       </tr>
       {#else}
       <tr><td colspan="6" class="vazio">Nada registrado ainda.</td></tr>

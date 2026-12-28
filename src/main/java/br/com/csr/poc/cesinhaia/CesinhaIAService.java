@@ -134,6 +134,13 @@ public class CesinhaIAService {
         turno.add("contexto", "info", "Contexto · " + u.login + " · " + disponiveis.size() + " de " + catalogo.todas().size()
                 + " ferramentas liberadas", System.currentTimeMillis() - t0, detalheContexto(u, disponiveis));
         Resposta r = new Resposta();
+        Decisao bloqueio = bloqueioEvidente(u, texto, disponiveis, turno);
+        if (bloqueio != null) {
+            // Pedido que só depende do que a pessoa não alcança: resposta padrão, sem acionar o Gemini.
+            contents.remove(contents.size() - 1);
+            r.texto = bloqueio.mensagem();
+            return r;
+        }
         try {
             for (int volta = 0; volta < MAX_VOLTAS; volta++) {
                 final int mensagens = contents.size();
@@ -271,6 +278,77 @@ public class CesinhaIAService {
 
     public void limpar(String sessao) {
         historicos.remove(sessao);
+    }
+
+    /** Palavras que apontam para cada módulo e verbos que indicam gravação (texto já sem acento). */
+    private static final Map<String, java.util.regex.Pattern> ASSUNTOS = Map.of(
+            "vendas", java.util.regex.Pattern.compile("\\b(venda|vendas|vender|vendi|vendeu|vendo|venderam)\\b"),
+            "clientes", java.util.regex.Pattern.compile("\\b(cliente|clientes)\\b"),
+            "produtos", java.util.regex.Pattern.compile("\\b(produto|produtos|estoque|estoques)\\b"));
+    // Só formas de pedido ("cadastre", "registrar"); particípios como "vendas registradas" são consulta.
+    private static final java.util.regex.Pattern GRAVACAO = java.util.regex.Pattern.compile(
+            "\\b(cadastre|cadastrar|cadastra|crie|criar|cria|registre|registrar|registra|realize|realizar|realiza|"
+                    + "adicione|adicionar|adiciona|inclua|incluir|insira|inserir|lance|lancar|grave|gravar|vender|"
+                    + "(faca|fazer|faz|feche|fechar) (uma |a )?(nova )?venda|nov[oa] (cliente|produto|venda))\\b");
+
+    /**
+     * Pré-checagem sem modelo: se o pedido fala só de módulos em que a pessoa não alcança o que pediu
+     * (módulo desligado ou falta de permissão), devolve a negação. Na dúvida devolve null e o pedido
+     * segue para o modelo, que continua sem as ferramentas bloqueadas.
+     */
+    private Decisao bloqueioEvidente(Usuario u, String texto, List<Ferramenta> disponiveis, Turno turno) {
+        String t = java.text.Normalizer.normalize(texto.toLowerCase(), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
+        boolean gravar = GRAVACAO.matcher(t).find();
+        Ferramenta negada = null;
+        boolean citouModulo = false;
+        // Uma venda cita cliente e produto por natureza: se o pedido é gravar uma venda, só Vendas conta.
+        boolean soVendas = gravar && ASSUNTOS.get("vendas").matcher(t).find();
+        for (Map.Entry<String, java.util.regex.Pattern> a : ASSUNTOS.entrySet()) {
+            if (!a.getValue().matcher(t).find() || (soVendas && !a.getKey().equals("vendas"))) {
+                continue;
+            }
+            citouModulo = true;
+            Ferramenta precisa = null;
+            boolean alcanca = false;
+            for (Ferramenta f : catalogo.todas()) {
+                if (!f.permissao.startsWith(a.getKey() + ".")) {
+                    continue;
+                }
+                boolean serve = gravar ? f.efeito == Efeito.ESCRITA : f.efeito != Efeito.ESCRITA;
+                if (serve) {
+                    precisa = f;
+                    alcanca |= disponiveis.contains(f);
+                }
+            }
+            if (precisa == null || alcanca) {
+                return null; // há algo que a pessoa pode fazer neste assunto: decide o modelo
+            }
+            negada = precisa;
+        }
+        if (!citouModulo || negada == null) {
+            return null;
+        }
+        long t0 = System.currentTimeMillis();
+        Decisao d = autorizacao.decidir(u, negada.permissao, null, Origem.PESSOA_COM_CESINHAIA,
+                "assistente: pré-checagem do pedido");
+        if (d.permitido()) {
+            return null;
+        }
+        String mensagem = d.mensagem();
+        if (d.motivo() == Decisao.Motivo.MODULO_DESLIGADO) {
+            br.com.csr.poc.acesso.Modulo m = br.com.csr.poc.acesso.Modulo.findById(negada.permissao.split("\\.")[0]);
+            mensagem = "O módulo " + (m == null ? "" : m.nome + " ") + "não está habilitado nesta instalação.";
+        }
+        mensagem = "Não é possível atender a este pedido. " + mensagem;
+        turno.add("acesso", "negado", "Bloqueio · " + negada.permissao + " → " + rotulo(d) + " · Gemini não acionado",
+                System.currentTimeMillis() - t0, "Pré-checagem do pedido, feita no servidor antes de chamar o modelo.\n"
+                        + "O pedido fala de um módulo em que você não alcança a operação pedida ("
+                        + (gravar ? "gravação" : "consulta") + ").\nPermissão exigida: " + negada.permissao
+                        + "\nResultado: " + rotulo(d) + "\nMensagem: " + mensagem
+                        + "\nO Gemini não foi acionado e nenhum dado saiu do servidor."
+                        + "\nTrilha: registrado com origem PESSOA_COM_CESINHAIA.");
+        return new Decisao(false, d.motivo(), mensagem, false);
     }
 
     public List<Passo> passosDoTurno(String sessao) {

@@ -8,9 +8,9 @@
   <input class="campo" id="titulo" name="titulo" value="{g.titulo ?: ''}" required>
   <label class="rotulo mt-3" for="descricao">Descrição</label>
   <input class="campo" id="descricao" name="descricao" value="{g.descricao ?: ''}">
-  <label class="rotulo mt-3" for="grupoNoProvedor">Nome do grupo no LDAP/SSO</label>
+  <label class="rotulo mt-3" for="grupoNoProvedor">Nome do grupo no provedor (Keycloak / LDAP)</label>
   <input class="campo" id="grupoNoProvedor" name="grupoNoProvedor" value="{g.grupoNoProvedor ?: ''}">
-  <p class="text-xs text-slate-400 mt-1">Informativo na PoC: no produto, é por ele que o primeiro login associa a pessoa ao grupo.</p>
+  <p class="text-xs text-slate-400 mt-1">Quando preenchido, o grupo passa a ser governado pelo provedor: quem está nesse grupo no Keycloak entra aqui, e quem sai de lá sai daqui. Grupo com permissão restrita ao fornecedor não aceita esse vínculo.</p>
 
   <label class="marcar mt-4"><input type="checkbox" name="ativo" {#if g.ativo}checked{/if}> Grupo ativo</label>
 
