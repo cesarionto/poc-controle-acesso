@@ -3,10 +3,10 @@
 {#conteudo}
 <div class="barra">
   <h1 class="titulo">Administração de acessos</h1>
-  <a href="/admin/usuarios/novo" class="btn btn-primario">Pré-cadastrar usuário</a>
+  <a href="/admin/usuarios/novo" class="btn btn-primario">Novo usuário</a>
 </div>
 {#include admin/abas aba='usuarios' /}
-<p class="text-sm text-slate-500 mb-3">Quem autentica é o Keycloak: o usuário aparece aqui no primeiro acesso. Ele não recebe permissão direta: tudo vem dos grupos de acesso a que pertence.</p>
+<p class="text-sm text-slate-500 mb-3">Quem autentica é o Keycloak. O usuário criado aqui é criado lá também, e quem entra direto pelo Keycloak aparece aqui no primeiro acesso. Ele não recebe permissão direta: tudo vem dos grupos de acesso a que pertence.</p>
 <div class="cartao p-0 overflow-hidden">
   <table class="tabela">
     <thead><tr><th>Nome</th><th>Login</th><th>Grupos de acesso</th><th>Identidade</th><th>Situação</th><th></th></tr></thead>

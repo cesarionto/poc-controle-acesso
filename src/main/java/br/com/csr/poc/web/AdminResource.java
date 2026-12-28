@@ -93,10 +93,10 @@ public class AdminResource {
     @Path("/usuarios")
     public Response criarUsuario(@FormParam("nome") String nome, @FormParam("login") String login,
             @FormParam("email") String email, @FormParam("ativo") String ativo,
-            @FormParam("grupos") List<Long> grupoIds) {
+            @FormParam("grupos") List<Long> grupoIds, @FormParam("senha") String senha) {
         try {
-            admin.salvarUsuario(contexto.usuario(), null, nome, login, email, ativo != null, grupoIds);
-            return Paginas.irOk("/admin/usuarios", "Usuário pré-cadastrado. A senha e o primeiro acesso ficam no Keycloak.");
+            admin.salvarUsuario(contexto.usuario(), null, nome, login, email, ativo != null, grupoIds, senha);
+            return Paginas.irOk("/admin/usuarios", "Usuário criado. No primeiro acesso ele troca a senha provisória.");
         } catch (RegraException e) {
             return Paginas.irErro("/admin/usuarios/novo", e.getMessage());
         }
@@ -106,9 +106,10 @@ public class AdminResource {
     @Path("/usuarios/{id}")
     public Response salvarUsuario(@PathParam("id") Long id, @FormParam("nome") String nome,
             @FormParam("login") String login, @FormParam("email") String email,
-            @FormParam("ativo") String ativo, @FormParam("grupos") List<Long> grupoIds) {
+            @FormParam("ativo") String ativo, @FormParam("grupos") List<Long> grupoIds,
+            @FormParam("senha") String senha) {
         try {
-            admin.salvarUsuario(contexto.usuario(), id, nome, login, email, ativo != null, grupoIds);
+            admin.salvarUsuario(contexto.usuario(), id, nome, login, email, ativo != null, grupoIds, senha);
             return Paginas.irOk("/admin/usuarios", "Usuário alterado.");
         } catch (RegraException e) {
             return Paginas.irErro("/admin/usuarios/" + id, e.getMessage());

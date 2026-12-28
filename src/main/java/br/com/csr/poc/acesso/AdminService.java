@@ -13,6 +13,8 @@ public class AdminService {
 
     @Inject
     AutorizacaoService autorizacao;
+    @Inject
+    ProvedorService provedor;
 
     /** Perfil com permissão restrita ao fornecedor: só o time CSR Software e Consultoria enxerga e atribui. */
     public static boolean restrito(Perfil p) {
@@ -27,20 +29,33 @@ public class AdminService {
         return autorizacao.permissoesEfetivas(ator).contains(Seed.PLATAFORMA);
     }
 
+    /**
+     * Cria ou altera o usuário. A tela da aplicação é o lugar de trabalho do administrador; a identidade,
+     * a senha e a participação nos grupos governados pelo provedor são gravadas no Keycloak a partir daqui.
+     */
     @Transactional
     public void salvarUsuario(Usuario ator, Long id, String nome, String login, String email,
-            boolean ativo, List<Long> grupoIds) {
+            boolean ativo, List<Long> grupoIds, String senha) {
         if (nome == null || nome.isBlank() || login == null || login.isBlank()) {
             throw new RegraException("Informe nome e login.");
         }
+        boolean temSenha = senha != null && !senha.isBlank();
+        if (temSenha && senha.length() < 8) {
+            throw new RegraException("A senha provisória precisa de pelo menos 8 caracteres.");
+        }
         Usuario u;
         if (id == null) {
-            // Pré-cadastro: a senha e a identidade ficam no Keycloak; aqui só se prepara o acesso.
+            if (!temSenha || email == null || email.isBlank()) {
+                throw new RegraException("Informe o e-mail e uma senha provisória para criar o usuário.");
+            }
             u = new Usuario();
         } else {
             u = Usuario.findById(id);
             if (u == null) {
                 throw new RegraException("Usuário não encontrado.");
+            }
+            if (u.subProvedor != null && !u.login.equals(login.trim())) {
+                throw new RegraException("O login de quem já tem identidade no Keycloak não pode ser trocado aqui.");
             }
         }
         Usuario mesmoLogin = Usuario.find("login", login.trim()).firstResult();
@@ -51,28 +66,55 @@ public class AdminService {
         u.login = login.trim();
         u.email = email;
         u.ativo = ativo;
-        // Usuário só recebe permissão por grupo. Ficam como estão: os grupos governados pelo provedor
-        // (quem decide é o Keycloak) e os restritos ao fornecedor, quando quem edita não é do time
-        // CSR Software e Consultoria.
+        // Usuário só recebe permissão por grupo. Grupo restrito ao fornecedor só é mexido pelo time
+        // CSR Software e Consultoria; para os demais, vale o que veio marcado na tela.
         boolean fornecedor = ehFornecedor(ator);
+        Set<Long> marcados = grupoIds == null ? Set.of() : new HashSet<>(grupoIds);
         Set<Grupo> novos = new HashSet<>();
-        for (Grupo g : u.grupos) {
-            if (IdentidadeService.governadoPeloProvedor(g) || (restrito(g) && !fornecedor)) {
+        Set<String> governados = new HashSet<>();
+        Set<String> desejados = new HashSet<>();
+        for (Grupo g : Grupo.<Grupo>listAll()) {
+            boolean deve = restrito(g) && !fornecedor ? u.noGrupo(g.id) : marcados.contains(g.id);
+            if (deve) {
                 novos.add(g);
             }
-        }
-        if (grupoIds != null) {
-            for (Long gid : grupoIds) {
-                Grupo g = Grupo.findById(gid);
-                if (g != null && !IdentidadeService.governadoPeloProvedor(g) && (fornecedor || !restrito(g))) {
-                    novos.add(g);
+            if (IdentidadeService.governadoPeloProvedor(g)) {
+                governados.add(g.grupoNoProvedor.trim());
+                if (deve) {
+                    desejados.add(g.grupoNoProvedor.trim());
                 }
             }
         }
+        Set<Grupo> antes = new HashSet<>(u.grupos);
+        boolean mudouNoProvedor = governados.stream()
+                .anyMatch(n -> desejados.contains(n) != antes.stream().anyMatch(
+                        g -> IdentidadeService.governadoPeloProvedor(g) && n.equals(g.grupoNoProvedor.trim())));
         u.grupos.clear();
         u.grupos.addAll(novos);
         u.persist();
+        Usuario.flush();
         garantirAdministrador();
+
+        // Por último, o Keycloak: se ele recusar, a RegraException desfaz o que foi gravado aqui.
+        if (u.subProvedor == null) {
+            String sub = provedor.buscarPorLogin(u.login);
+            if (sub == null && temSenha) {
+                sub = provedor.criarUsuario(u.login, u.nome, u.email, senha);
+                temSenha = false;
+            }
+            if (sub == null && !desejados.isEmpty()) {
+                throw new RegraException("Este login ainda não existe no Keycloak: informe uma senha provisória para criá-lo.");
+            }
+            u.subProvedor = sub;
+        }
+        if (u.subProvedor != null) {
+            if (temSenha) {
+                provedor.definirSenha(u.subProvedor, senha);
+            }
+            if (id == null || mudouNoProvedor) {
+                provedor.ajustarGrupos(u.subProvedor, governados, desejados);
+            }
+        }
     }
 
     @Transactional

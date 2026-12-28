@@ -1,7 +1,7 @@
 # PoC — Controle de acesso do novo SISTEMA DE CESINHA
 
 Prova de conceito do desenho descrito em "Controle de acesso do novo SISTEMA DE CESINHA: arquitetura global",
-em uma aplicação pequena: **Quarkus + Qute + Gemini**, com **PostgreSQL** e autenticação pelo **Keycloak**,
+em uma aplicação pequena: **Quarkus + Qute + Ollama**, com **PostgreSQL** e autenticação pelo **Keycloak**,
 e três módulos (Clientes, Produtos e Vendas).
 
 O que ela valida:
@@ -11,7 +11,7 @@ O que ela valida:
 - **Keycloak só autentica** e informa os grupos da pessoa; perfis, permissões, módulos e flags ficam no banco
   da aplicação.
 - Um **ponto único de decisão** no servidor, usado pelas telas e pela assistente.
-- A assistente (CesinhaIA, via Gemini) age **com a identidade da pessoa**: só recebe as ferramentas que ela poderia
+- A assistente (CesinhaIA, via Ollama) age **com a identidade da pessoa**: só recebe as ferramentas que ela poderia
   usar, cada chamada é autorizada de novo e toda gravação passa por um **cartão de aprovação**.
 
 ## Requisitos
@@ -19,36 +19,37 @@ O que ela valida:
 - Java 21 ou superior (testado com Java 25).
 - Docker com Compose, para subir o PostgreSQL e o Keycloak.
 - Acesso à internet na primeira execução (dependências Maven, imagens Docker e o Tailwind via CDN).
-- Uma chave da API do Gemini.
+- Uma chave da API do Ollama (ollama.com), com assinatura em dia.
 
-## 1. Configurar a `GEMINI_API_KEY`
+## 1. Configurar a `KEY_OLLAMA`
 
 A chave é lida **somente** da variável de ambiente; não a coloque em arquivo do projeto.
 
 PowerShell, só para a janela atual:
 
 ```powershell
-$env:GEMINI_API_KEY = "sua-chave"
+$env:KEY_OLLAMA = "sua-chave"
 ```
 
 PowerShell, permanente para o seu usuário (abra um terminal novo depois):
 
 ```powershell
-setx GEMINI_API_KEY "sua-chave"
+setx KEY_OLLAMA "sua-chave"
 ```
 
 Linux/macOS:
 
 ```bash
-export GEMINI_API_KEY="sua-chave"
+export KEY_OLLAMA="sua-chave"
 ```
 
 Opcionais:
 
 | Variável | Padrão | Para quê |
 |---|---|---|
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Modelo principal |
-| `GEMINI_FALLBACK_MODELS` | `gemini-3.8-flash,gemini-3.1-flash-lite` | Reservas, tentadas em ordem se o principal devolver 404, 429, 503 ou não responder em 25 s |
+| `OLLAMA_MODEL` | `gpt-oss:120b` | Modelo principal (precisa aceitar ferramentas) |
+| `OLLAMA_FALLBACK_MODELS` | `gpt-oss:20b` | Reservas, tentadas em ordem se o principal devolver 404, 429, 5xx ou não responder em 60 s |
+| `OLLAMA_BASE_URL` | `https://ollama.com` | Use `http://localhost:11434` para um Ollama na própria máquina (dispensa a chave) |
 
 Sem a chave a aplicação funciona normalmente; só o chat responde que a chave não está configurada.
 
@@ -123,7 +124,9 @@ Perfis e grupos que já vêm prontos:
 | Vendedores | `sistema-de-cesinha-vendedores` | Vendedor | Ver e criar vendas; ver clientes e produtos | Só as próprias vendas |
 | Repositores | `sistema-de-cesinha-repositores` | Repositor | Ver, criar, editar e excluir produtos | Todos os registros |
 
-Para dar acesso a alguém: crie o usuário no Keycloak e coloque-o em um dos grupos acima; ele aparece na
+Para dar acesso a alguém: **Administração → Usuários → Novo usuário**, informe nome, login, e-mail e uma
+senha provisória e marque os grupos. A aplicação cria a pessoa no Keycloak e a coloca nos grupos de lá; no
+primeiro acesso o Keycloak obriga a trocar a senha. Também vale criar direto no Keycloak: a pessoa aparece na
 aplicação no primeiro login. Para marcar ou desmarcar permissões: **Administração → Perfis de acesso → Editar**.
 
 ### Como o Keycloak entra
@@ -133,15 +136,19 @@ aplicação no primeiro login. Para marcar ou desmarcar permissões: **Administr
 - **Primeiro acesso:** quem autentica e ainda não existe na aplicação é criado na hora, ligado ao identificador
   `sub` do Keycloak. A trilha registra a entrada e os grupos recebidos (origem `PROVEDOR`).
 - **Grupo governado pelo provedor:** grupo de acesso com o campo "Grupo no provedor de identidade" preenchido.
-  A participação nele segue o token: entra e sai conforme o Keycloak, a cada login e a cada renovação de token,
-  e não pode ser marcada na tela de usuários. Vários grupos do provedor podem casar ao mesmo tempo.
+  A participação nele fica no Keycloak e segue o token, a cada login e a cada renovação. Marcar ou desmarcar
+  na tela de usuários **grava no Keycloak**; mudar direto no Keycloak também vale. Vários grupos do provedor
+  podem casar ao mesmo tempo.
 - **Grupo manual:** sem o campo preenchido. O administrador da aplicação concede na tela, e a sincronização
   não mexe nele.
 - **Grupo com permissão restrita ao fornecedor nunca é governado pelo provedor.** A tela recusa o vínculo. Sem
   isso, quem administra o provedor de identidade do cliente poderia se colocar no grupo do operador e ligar
   módulo pago. O operador é **pré-cadastrado pelo login** (`POC_OPERADOR_LOGIN`) no grupo restrito.
-- **Pré-cadastro:** **Administração → Usuários → Pré-cadastrar usuário** reserva um login com grupos manuais
-  antes do primeiro acesso; a senha continua no Keycloak.
+- **Criar usuário pela aplicação:** a tela chama a API de administração do Keycloak com a conta de serviço do
+  próprio cliente (`acesso/ProvedorService.java`): cria a identidade, define a senha provisória e ajusta os
+  grupos. A senha nunca é gravada na aplicação. No realm, a conta de serviço tem só os papéis `manage-users`,
+  `query-users` e `query-groups`, e o cliente tem o escopo opcional `kc-admin-api`, que o Keycloak 26.8 exige
+  para aceitar chamadas à API de administração.
 - **Mudança de grupo e desligamento:** o token de acesso do realm vale 60 s. Na renovação, a aplicação recebe os
   grupos novos; se o usuário foi desativado no Keycloak, a renovação falha e a sessão cai.
 - **Sessão encerrada no Keycloak** (console de administração ou saída em outra aplicação): o Keycloak avisa a
@@ -198,6 +205,7 @@ Nela dá para:
 | Cadeia de decisão (identidade → módulo → flag → assistente → permissão → escopo) | `acesso/AutorizacaoService.java` |
 | Checagem no servidor antes de cada endpoint | `acesso/FiltroAcesso.java` + anotação `@Requer` |
 | Usuário criado no primeiro acesso e grupos vindos do Keycloak | `acesso/IdentidadeService.java` |
+| Criar usuário, senha provisória e grupos no Keycloak a partir da tela | `acesso/ProvedorService.java` |
 | Configuração do OIDC, da saída e do aviso de logout | `application.properties` (bloco `quarkus.oidc`) |
 | Realm, grupos, usuários e cliente de teste | `keycloak/sistema-de-cesinha-realm.json` |
 | Modelo de dados | `acesso/Usuario`, `Grupo`, `Perfil`, `Permissao`, `Modulo`, `FuncionalidadeEstado`, `Trilha` |
@@ -214,14 +222,14 @@ Regras que valem a pena testar:
 - Desligar um módulo tira o efeito das permissões dele, mas não as apaga dos perfis; religar devolve o acesso.
 - Um vendedor vê só as próprias vendas, na tela e no chat; o administrador vê todas.
 - Quando o pedido no chat é claramente de um módulo desligado ou de algo que o perfil não permite, a resposta
-  é uma negativa padrão dada pela própria aplicação, **sem acionar o Gemini** (o passo a passo mostra
-  "Gemini não acionado"). Pedidos que ainda têm alguma parte atendível seguem para o modelo.
+  é uma negativa padrão dada pela própria aplicação, **sem acionar o Ollama** (o passo a passo mostra
+  "Ollama não acionado"). Pedidos que ainda têm alguma parte atendível seguem para o modelo.
 - No chat, peça algo que o seu perfil não permite: a assistente diz que você não tem acesso, e a tentativa
   aparece em **Administração → Trilha** com a origem `PESSOA_COM_CESINHAIA`.
 - Enquanto a assistente trabalha, o chat mostra uma única linha com a contagem de etapas e o tempo correndo
   ("Passo a passo · 4 etapas · 2,3 s"). Clique nela para ver o que foi feito por baixo dos panos (contexto,
-  chamada ao Gemini, verificação de acesso, ferramenta, cartão) e clique em uma etapa para ver o detalhe
-  completo. A chave do Gemini nunca aparece ali.
+  chamada ao Ollama, verificação de acesso, ferramenta, cartão) e clique em uma etapa para ver o detalhe
+  completo. A chave do Ollama nunca aparece ali.
 
 ## Simplificações desta PoC
 
@@ -231,6 +239,9 @@ Regras que valem a pena testar:
 - **Operador:** reconhecido pelo login (`adm`). Quem puder criar no provedor um usuário com esse login antes do
   operador verdadeiro entrar herda o grupo restrito. No produto, o vínculo deve ser pelo `sub` ou por um
   provedor de identidade separado para o time do fornecedor.
+- **Conta de serviço:** a aplicação guarda uma credencial capaz de criar usuários e mudar grupos no realm. No
+  produto ela precisa de cofre de segredos e, de preferência, de permissão limitada aos grupos do sistema.
+  A criação pela tela só foi testada no Keycloak 26.8.
 - **Sessão:** o controle de tokens já sincronizados fica em memória; com mais de uma instância, cada uma
   sincroniza por conta própria (sem prejuízo, só repetição).
 - **Escopo:** um único tipo ("só registros próprios"), aplicado às vendas. O desenho prevê sete tipos.

@@ -126,6 +126,18 @@
         "/csr-operacao",
         "/sistema-de-cesinha-vendedores"
       ]
+    },
+    {
+      "username": "service-account-poc-controle-acesso",
+      "enabled": true,
+      "serviceAccountClientId": "poc-controle-acesso",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "query-groups",
+          "query-users"
+        ]
+      }
     }
   ],
   "clients": [
@@ -139,7 +151,7 @@
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
+      "serviceAccountsEnabled": true,
       "redirectUris": [
         "http://localhost:8085/*"
       ],
@@ -164,6 +176,13 @@
             "userinfo.token.claim": "true"
           }
         }
+      ],
+      "optionalClientScopes": [
+        "offline_access",
+        "address",
+        "phone",
+        "microprofile-jwt",
+        "kc-admin-api"
       ]
     }
   ]

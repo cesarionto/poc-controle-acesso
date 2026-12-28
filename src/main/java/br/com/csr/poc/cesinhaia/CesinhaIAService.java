@@ -69,7 +69,7 @@ public class CesinhaIAService {
     }
 
     @Inject
-    GeminiClient gemini;
+    OllamaClient ollama;
     @Inject
     CatalogoFerramentas catalogo;
     @Inject
@@ -111,8 +111,8 @@ public class CesinhaIAService {
         Turno turno = abrirTurno(sessao, turnoId);
         long inicioTurno = System.currentTimeMillis();
         Resposta r = conversar(u, sessao, texto, turno);
-        boolean falhou = turno.passos.stream().anyMatch(p -> "gemini".equals(p.tipo) && "erro".equals(p.situacao))
-                && r.propostas.isEmpty() && turno.passos.stream().noneMatch(p -> "gemini".equals(p.tipo) && "ok".equals(p.situacao));
+        boolean falhou = turno.passos.stream().anyMatch(p -> "modelo".equals(p.tipo) && "erro".equals(p.situacao))
+                && r.propostas.isEmpty() && turno.passos.stream().noneMatch(p -> "modelo".equals(p.tipo) && "ok".equals(p.situacao));
         long total = System.currentTimeMillis() - inicioTurno;
         turno.add("resposta", falhou ? "erro" : "ok", falhou ? "Resposta · não foi possível concluir" : "Resposta · pronta",
                 total, "Tempo total do turno: " + total + " ms\nPassos: " + turno.passos.size()
@@ -136,7 +136,7 @@ public class CesinhaIAService {
         Resposta r = new Resposta();
         Decisao bloqueio = bloqueioEvidente(u, texto, disponiveis, turno);
         if (bloqueio != null) {
-            // Pedido que só depende do que a pessoa não alcança: resposta padrão, sem acionar o Gemini.
+            // Pedido que só depende do que a pessoa não alcança: resposta padrão, sem acionar o Ollama.
             contents.remove(contents.size() - 1);
             r.texto = bloqueio.mensagem();
             return r;
@@ -144,11 +144,11 @@ public class CesinhaIAService {
         try {
             for (int volta = 0; volta < MAX_VOLTAS; volta++) {
                 final int mensagens = contents.size();
-                turno.agora = "chamando o Gemini…";
-                JsonNode content = gemini.gerar(instrucao(u, disponiveis), contents, disponiveis,
-                        (url, modelo, status, ms, erro, resp) -> turno.add("gemini", erro == null ? "ok" : "erro",
-                                "Gemini · POST …/" + modelo + ":generateContent · " + (status > 0 ? status : "sem resposta"),
-                                ms, detalheGemini(url, mensagens, disponiveis, status, ms, erro, resp)));
+                turno.agora = "chamando o Ollama…";
+                JsonNode content = ollama.gerar(instrucao(u, disponiveis), contents, disponiveis,
+                        (url, modelo, status, ms, erro, resp) -> turno.add("modelo", erro == null ? "ok" : "erro",
+                                "Ollama · POST /api/chat · " + modelo + " · " + (status > 0 ? status : "sem resposta"),
+                                ms, detalheModelo(url, mensagens, disponiveis, status, ms, erro, resp)));
                 contents.add(content);
                 turno.agora = "conferindo o acesso e executando…";
 
@@ -176,7 +176,7 @@ public class CesinhaIAService {
             }
             r.texto = "Não consegui concluir em poucas etapas. Pode reformular o pedido?";
             return r;
-        } catch (GeminiClient.GeminiException e) {
+        } catch (OllamaClient.ModeloException e) {
             // Desfaz o turno incompleto para o histórico continuar válido.
             while (contents.size() > inicio) {
                 contents.remove(contents.size() - 1);
@@ -341,12 +341,12 @@ public class CesinhaIAService {
             mensagem = "O módulo " + (m == null ? "" : m.nome + " ") + "não está habilitado nesta instalação.";
         }
         mensagem = "Não é possível atender a este pedido. " + mensagem;
-        turno.add("acesso", "negado", "Bloqueio · " + negada.permissao + " → " + rotulo(d) + " · Gemini não acionado",
+        turno.add("acesso", "negado", "Bloqueio · " + negada.permissao + " → " + rotulo(d) + " · Ollama não acionado",
                 System.currentTimeMillis() - t0, "Pré-checagem do pedido, feita no servidor antes de chamar o modelo.\n"
                         + "O pedido fala de um módulo em que você não alcança a operação pedida ("
                         + (gravar ? "gravação" : "consulta") + ").\nPermissão exigida: " + negada.permissao
                         + "\nResultado: " + rotulo(d) + "\nMensagem: " + mensagem
-                        + "\nO Gemini não foi acionado e nenhum dado saiu do servidor."
+                        + "\nO Ollama não foi acionado e nenhum dado saiu do servidor."
                         + "\nTrilha: registrado com origem PESSOA_COM_CESINHAIA.");
         return new Decisao(false, d.motivo(), mensagem, false);
     }
@@ -405,11 +405,11 @@ public class CesinhaIAService {
                 + "\nTrilha: registrado com origem PESSOA_COM_CESINHAIA, recurso \"" + recurso + "\"";
     }
 
-    private String detalheGemini(String url, int mensagens, List<Ferramenta> disponiveis, int status, long ms, String erro,
+    private String detalheModelo(String url, int mensagens, List<Ferramenta> disponiveis, int status, long ms, String erro,
             JsonNode content) {
         StringBuilder sb = new StringBuilder();
         sb.append("POST ").append(url).append("\n");
-        sb.append("Autenticação: cabeçalho x-goog-api-key (a chave não é exibida)\n");
+        sb.append("Autenticação: cabeçalho Authorization (a chave não é exibida)\n");
         sb.append("Enviado: ").append(mensagens).append(" mensagem(ns) do histórico, instrução do sistema e ")
                 .append(disponiveis.size()).append(" ferramenta(s)");
         if (!disponiveis.isEmpty()) {
